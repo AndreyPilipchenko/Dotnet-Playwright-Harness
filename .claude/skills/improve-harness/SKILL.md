@@ -18,7 +18,7 @@ user can name another. State the window before doing anything else.
 | Source | What it shows |
 |---|---|
 | `.harness/review/class-ledger.md` | Confirmed review findings, by class |
-| `.harness/state/hook-events.jsonl` | Hook denials and prompts, by rule |
+| `.harness/state/hook-events.jsonl` | Hook denials, prompts and convention feedback, by rule. `trigger` holds the command's shape (command, subcommand and flag names, no values) or the file's path |
 | `.harness/state/automation/*.md` | Repair rounds, `broke: green`, blocked cases |
 | `.harness/state/maintenance/*.md` | Causes and attempts |
 | `.harness/state/impl/*.md` | Repair rounds and failed criteria |

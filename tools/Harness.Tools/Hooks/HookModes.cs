@@ -33,7 +33,7 @@ internal static class HookModes
 
         if (decision.Verdict == Verdict.Deny)
         {
-            return Deny(input, decision.Rule, decision.Reason);
+            return Deny(input, decision.Rule, ShellText.Shape(command), decision.Reason);
         }
 
         var fingerprints = TestRuns.Fingerprints(command, String(input.Payload, "cwd"), ctx.ProjectRoot);
@@ -42,7 +42,7 @@ internal static class HookModes
             var ledger = ctx.State.ReadLedger(ctx.SessionId);
             if (!ledger.EditsSinceFail && FailedRuns(ledger).Overlaps(fingerprints))
             {
-                return Deny(input, "test-rerun-unchanged",
+                return Deny(input, "test-rerun-unchanged", ShellText.Shape(command),
                     "this dotnet test command already failed and nothing has been edited since " +
                     "(a new --results-directory, --report-trx, --no-build or --no-restore doesn't make it a different run). " +
                     "Fix the code or data, or classify the failure (script defect, product defect or environment) " +
@@ -53,7 +53,7 @@ internal static class HookModes
 
         if (decision.Verdict == Verdict.Ask)
         {
-            Ask(input, decision.Rule, decision.Reason);
+            Ask(input, decision.Rule, ShellText.Shape(command), decision.Reason);
         }
 
         return HookDecision.Allow;
@@ -135,7 +135,7 @@ internal static class HookModes
             return HookDecision.Allow;
         }
 
-        input.Context.State.AppendEvent(input.Context.SessionId, input.Mode, "feedback", "conventions", input.Context.Services.Now());
+        input.Context.State.AppendEvent(input.Context.SessionId, input.Mode, "feedback", "conventions", relative, input.Context.Services.Now());
         input.Err.WriteLine(
             $"Harness convention check (warn-only, the edit was kept): {relative} has {fresh.Count} finding(s). " +
             "Fix them now, or mark a deliberate exception with '// conventions-ok: <reason>'.");
@@ -155,14 +155,14 @@ internal static class HookModes
         var high = findings.FirstOrDefault(f => f.HighConfidence);
         if (high is not null)
         {
-            return Deny(input, high.Rule,
+            return Deny(input, high.Rule, RelativePath(input.Context.ProjectRoot, path),
                 high.Description + ". Read secrets from environment variables or user-secrets instead of writing them into files");
         }
 
         var low = findings.FirstOrDefault();
         if (low is not null && !IsDocument(path))
         {
-            Ask(input, low.Rule,
+            Ask(input, low.Rule, RelativePath(input.Context.ProjectRoot, path),
                 low.Description + ". Confirm it is a throwaway test value, or read it from an environment variable");
         }
 
@@ -236,16 +236,16 @@ internal static class HookModes
         return HookDecision.Allow;
     }
 
-    private static HookDecision Deny(HookInput input, string rule, string reason)
+    private static HookDecision Deny(HookInput input, string rule, string trigger, string reason)
     {
-        input.Context.State.AppendEvent(input.Context.SessionId, input.Mode, "deny", rule, input.Context.Services.Now());
+        input.Context.State.AppendEvent(input.Context.SessionId, input.Mode, "deny", rule, trigger, input.Context.Services.Now());
         input.Err.WriteLine($"BLOCKED by harness {input.Mode} ({rule}): {reason}.");
         return HookDecision.Block;
     }
 
-    private static void Ask(HookInput input, string rule, string reason)
+    private static void Ask(HookInput input, string rule, string trigger, string reason)
     {
-        input.Context.State.AppendEvent(input.Context.SessionId, input.Mode, "ask", rule, input.Context.Services.Now());
+        input.Context.State.AppendEvent(input.Context.SessionId, input.Mode, "ask", rule, trigger, input.Context.Services.Now());
         var output = new JsonObject
         {
             ["hookSpecificOutput"] = new JsonObject
@@ -256,6 +256,19 @@ internal static class HookModes
             },
         };
         input.Out.Write(output.ToJsonString());
+    }
+
+    /// <summary>The path as the log records it; never throws, so a bad path can't turn a deny into an allow.</summary>
+    private static string RelativePath(string root, string path)
+    {
+        try
+        {
+            return path.Length == 0 ? path : Path.GetRelativePath(root, Path.GetFullPath(Path.Combine(root, path))).Replace('\\', '/');
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return string.Empty;
+        }
     }
 
     private static bool ChangesBehaviour(string root, string path)

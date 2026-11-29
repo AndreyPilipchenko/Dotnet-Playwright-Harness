@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Harness.Tools.Hooks;
@@ -103,6 +104,90 @@ internal static partial class ShellText
             || t.Equals("$env:SystemDrive", StringComparison.OrdinalIgnoreCase)
             || DriveRoot().IsMatch(t);
     }
+
+    private static readonly string[] SubcommandTools = ["git", "dotnet", "gh", "npm", "docker", "kubectl", "chaos", "Harness.Tools.dll"];
+
+    /// <summary>
+    /// The command line reduced to what a log may keep: per command its name, up to two subcommand
+    /// words for tools that have them (git, dotnet, gh…), flag names without values, and drives such
+    /// as <c>env:</c>. Quoted text, paths, other arguments and anything after <c>=</c> are dropped.
+    /// </summary>
+    public static string Shape(string command)
+    {
+        var shape = new StringBuilder();
+        var separator = string.Empty;
+        foreach (var part in ShapeSeparators().Split(command))
+        {
+            if (ShapeSeparators().IsMatch(part))
+            {
+                separator = part.Trim().Length == 0 ? ";" : part;
+                continue;
+            }
+
+            var segment = SegmentShape(part);
+            if (segment.Length > 0)
+            {
+                shape.Append(shape.Length > 0 ? $" {separator} " : string.Empty).Append(segment);
+            }
+        }
+
+        return shape.Length > 200 ? shape.ToString(0, 200) : shape.ToString();
+    }
+
+    private static string SegmentShape(string segment)
+    {
+        var tokens = segment.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (tokens.Length == 0 || !ShapeName().IsMatch(CommandName(tokens[0])))
+        {
+            return string.Empty;
+        }
+
+        var kept = new List<string> { CommandName(tokens[0]) };
+        var next = 1;
+        if (kept[0].Equals("dotnet", StringComparison.OrdinalIgnoreCase) && tokens.Length > 1
+            && tokens[1].EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && ShapeName().IsMatch(CommandName(tokens[1])))
+        {
+            kept.Add(CommandName(tokens[1]));
+            next = 2;
+        }
+
+        // Subcommands must follow the tool name directly, so a later bare word (a value) is never taken for one.
+        var subcommands = SubcommandTools.Contains(kept[^1], StringComparer.OrdinalIgnoreCase) ? 2 : 0;
+        foreach (var token in tokens.Skip(next))
+        {
+            var name = token.Split('=')[0];
+            if (subcommands > 0 && ShapeSubcommand().IsMatch(token))
+            {
+                kept.Add(token);
+                subcommands--;
+                continue;
+            }
+
+            subcommands = 0;
+            if (ShapeFlag().IsMatch(name) || ShapeDrive().IsMatch(token))
+            {
+                kept.Add(name);
+            }
+        }
+
+        return string.Join(' ', kept);
+    }
+
+    [GeneratedRegex(@"(&&|\|\||;|\||\r?\n)")]
+    private static partial Regex ShapeSeparators();
+
+    [GeneratedRegex(@"^[A-Za-z][\w.-]*$")]
+    private static partial Regex ShapeName();
+
+    [GeneratedRegex(@"^[a-z][a-z0-9-]*$")]
+    private static partial Regex ShapeSubcommand();
+
+    // Long flags, short clusters (-rf), PowerShell parameters (-Recurse) and cmd switches (/F); not -pVALUE.
+    [GeneratedRegex(@"^(?:--[A-Za-z][\w-]*|-[A-Za-z]{1,3}|-[A-Z][a-z]+(?:[A-Z][a-z]*)*|/[A-Za-z]{1,3})$")]
+    private static partial Regex ShapeFlag();
+
+    [GeneratedRegex(@"^[A-Za-z]+:$")]
+    private static partial Regex ShapeDrive();
 
     [GeneratedRegex(@"&&|\|\||;|\||\r?\n")]
     private static partial Regex SegmentSeparators();

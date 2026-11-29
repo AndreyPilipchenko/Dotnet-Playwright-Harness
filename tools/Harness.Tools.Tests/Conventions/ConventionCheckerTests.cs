@@ -254,6 +254,8 @@ public class ConventionCheckerTests
         Assert.Equal(2, r.Code);
         Assert.Contains("no-hard-wait", r.Err, StringComparison.Ordinal);
         Assert.Contains("warn-only", r.Err, StringComparison.Ordinal);
+        var entry = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllLines(hooks.StateFile("hook-events.jsonl")).Single())!;
+        Assert.Equal(PagePath, entry["trigger"]!.GetValue<string>());
     }
 
     [Fact]
