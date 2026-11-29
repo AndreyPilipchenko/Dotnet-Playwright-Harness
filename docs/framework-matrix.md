@@ -559,6 +559,45 @@ Installed into a venv: `python -m venv`, then `pip install chaostoolkit==1.21.4 
   - cloud targets (`chaostoolkit-aws` 0.35.1, `chaostoolkit-azure` 0.17.0, `chaostoolkit-google-cloud-platform` 0.37.0; there is no sandbox account);
   - `chaos skills install`.
 
+## Atlassian Cloud (spike 2026-11-29, Windows 11, pwsh 7, sandbox site: one team-managed Jira project, one Confluence space, Xray Cloud)
+
+The spike ran PowerShell `Invoke-WebRequest` scripts in a scratch folder. Credentials came only from `ATLASSIAN_SITE`, `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN`, `XRAY_CLIENT_ID` and `XRAY_CLIENT_SECRET`. Each item it created was tagged `harness-spike-20261129`, and all of them were deleted afterwards: every deleted issue then returned 404, and so did the page, also with `?status=trashed`.
+
+| Call | Request | Result |
+|---|---|---|
+| Jira auth | `Authorization: Basic base64(email:api_token)` | `GET /rest/api/3/myself` 200 |
+| Jira create | `POST /rest/api/3/issue` `{fields:{project:{key}, issuetype:{name}, summary, labels, description:<ADF>}}` | 201 `{id, key, self}` (Story, Task, Bug) |
+| Jira read | `GET /rest/api/3/issue/{key}?fields=description,summary,updated,status,labels,issuetype` | 200; `description` is ADF |
+| Jira edit | `PUT /rest/api/3/issue/{key}` `{fields:{...}}` or `{update:{labels:[{add}]}}` | 204. An unknown field gives 400 `errors.<field>: "Field '<field>' cannot be set. It is not on the appropriate screen, or unknown."` |
+| Jira transitions | `GET` then `POST /rest/api/3/issue/{key}/transitions` `{transition:{id}}` | 200 / 204. The ids are per workflow: in the sandbox `11` To Do, `21` In Progress, `31` In Review, `41` QA, `51` Done |
+| Jira statuses | `GET /rest/api/3/project/{key}/statuses` | per issue type: `id`, `name`, `statusCategory.key` (`new`, `indeterminate`, `done`) |
+| Jira link | `POST /rest/api/3/issueLink` `{type:{name}, inwardIssue:{key}, outwardIssue:{key}}` | 201, empty body. Delete: `DELETE /rest/api/3/issueLink/{id}` 204 |
+| Jira search | `POST /rest/api/3/search/jql` `{jql, fields, maxResults}` | 200 `{issues, isLast, nextPageToken}`, with no `total`. The old `POST /rest/api/3/search` gives **410** "The requested API has been removed" |
+| Jira delete | `DELETE /rest/api/3/issue/{key}?deleteSubtasks=true` | 204; it also removes the Xray Test (`getTest` then returns `null`) |
+| Xray auth | `POST https://xray.cloud.getxray.app/api/v2/authenticate` `{client_id, client_secret}` | 200; the body is the token as a **JSON string in quotes** (452 characters). Then `Authorization: Bearer <token>` |
+| Xray create Test | GraphQL `POST /api/v2/graphql`, `createTest(testType:{name:"Manual"}, steps:[{action,data,result}], jira:{fields:{summary, project:{key}, labels}})` | `test{issueId, jira(fields:["key"])}`, `warnings: []` |
+| Xray read Test | `getTests(jql, limit){ total results{ issueId testType{name} steps{id action data result} jira(fields:[...]) } }` | the steps come back verbatim (Markdown such as `**hammer**` is kept as text); each step gets a GUID `id` |
+| Xray coverage | Jira link type `Test` with **`inwardIssue` = the Test, `outwardIssue` = the Story** | `getCoverableIssue(issueId){tests}` and `getTest{coverableIssues}` each list the other |
+| Xray import | `POST /api/v2/import/execution` (Xray JSON) `{info:{project, summary, description, startDate, finishDate}, tests:[{testKey, status, comment, start, finish, evidence:[{data:<base64>, filename, contentType}]}]}` | 200 `{id, key, self}`: a **new Test Execution** issue. The run kept its status, comment, times and evidence (`trace.zip`, 17 bytes) |
+| Xray re-import | the same, with top-level `testExecutionKey` | 200; the existing execution's run is updated (FAILED → PASSED), still 1 run |
+| Confluence create | `POST /wiki/api/v2/pages` `{spaceId, status:"current", title, body:{representation:"storage", value}}` | **200** (not 201), `version.number` 1. A duplicate title in the space gives 400 "A page with this title already exists" |
+| Confluence read | `GET /wiki/api/v2/pages/{id}?body-format=storage` | `body.storage.value` |
+| Confluence update | `PUT /wiki/api/v2/pages/{id}` `{id, status, title, body, version:{number, message}}` | 200 only when `number` = current + 1. A stale or skipped number gives **409** "Version must be incremented when updating a page. Current Version: [n]. Provided version: [m]" |
+| Confluence attachment | v1 `PUT /wiki/rest/api/content/{id}/child/attachment`, multipart `file` (v2 can only list: `GET /wiki/api/v2/pages/{id}/attachments`) | 200, with or without `X-Atlassian-Token: no-check` under Basic auth; the same file name again becomes version 2 |
+| Confluence delete | `DELETE /wiki/api/v2/pages/{id}` (to the trash), then again with `?purge=true` | 204, 204 |
+
+- **GraphQL errors come back as HTTP 200** with an `errors` array and `data.<field>: null`; for example, "test issue type is not configured for project with id <id>" before Xray's issue types were added to the project. A query for a field that doesn't exist gives 400 (`addTestsToRequirement` doesn't exist; coverage goes only through the Jira link).
+- **Xray needs its issue types added to the project by hand**, in the project's Xray settings (Test, Precondition, Test Set, Test Plan, Test Execution), and the requirement types picked for coverage (`getProjectSettings{testCoverageSettings{coverableIssueTypeIds}}` reads them). Both were set in the UI; no API for them was tried.
+- **Xray import rules:** without `info.project` or `testExecutionKey`, the import gives 400 "Missing Test Execution project". A `testKey` that doesn't exist gives 400 "Test with key … not found." and nothing is imported. A status that doesn't exist (`BROKEN`) is **accepted** and the run is left `TO DO`, so the harness must send only names from `getStatuses`: `PASSED`, `FAILED` (final), `TO DO`, `EXECUTING`.
+- **TRX is not accepted:** posting it to `/api/v2/import/execution` gives 400 "Result is not valid Xray Format"; `/import/execution/trx` and `/import/execution/mstest` give 404. The harness converts TRX to Xray JSON.
+- **`updated` changes with every kind of edit:** a field edit, a comment, a transition, a label and a link each bumped it. The format is `2026-11-29T12:37:48.341+0200`; PowerShell's `ConvertFrom-Json` turns it into a local `DateTime`, so read it as a string. Jira issues have no version number. Confluence pages have `version.number`.
+- **Jira rate-limit headers on every response:** `X-RateLimit-Limit: 350`, `X-RateLimit-Remaining`, `RateLimit: "jira-burst-based";r=349;t=1` and `RateLimit-Policy: "jira-burst-based";q=100;w=1`. No 429 was hit, so `Retry-After` wasn't seen. The Xray import response carried none of these headers.
+- **The workflow of a team-managed project** (the sandbox's) has only To Do, In Progress, In Review, QA and Done, shared by Story, Task and Bug. A BUG `wont-fix` has no status of its own there. The project had no Bug issue type until it was added in the UI.
+- **Link types on the site:** Blocks, Cloners, Defect ("created by"/"created"), Duplicate, Relates and Test ("is tested by"/"tests"). Defect and Test came with Xray.
+- **ADF round trip** (sent through create, read back): headings, paragraphs, `strong`, `em`, `code` and `link` marks, `bulletList`, `orderedList`, `codeBlock` with a `language`, and a `table` of `tableHeader`/`tableCell` came back **identical**, except that every table cell gained `"attrs":{}`.
+- **Storage-format round trip:** `h2`, `p`, `strong`, `em`, `code`, `a href`, `ul`, `ol`, a `table` with `th`/`td`, and the `code` macro with a `language` parameter and a CDATA body came back identical, except that the macro gained `ac:schema-version="1"` and an `ac:macro-id`.
+- **Not measured:** the Confluence attachment size limit and the Xray evidence size limit (only a 17-byte file was sent), a real 429 and its `Retry-After`, company-managed Jira projects, Markdown → ADF on content beyond the subset above, and Windows PowerShell 5.1 (the Phase 4 client is C#).
+
 ## Probe test and scratch copy (verified 2026-11-08)
 
 Used by automate-test when playwright-cli isn't available. On an NUnit project scaffolded from the templates, with `BASE_URL=https://demo.playwright.dev`:
