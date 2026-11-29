@@ -127,6 +127,25 @@ public class AtlassianClientTests
         Assert.Equal(400, ex.Status);
     }
 
+    public static TheoryData<Exception> TransportFailures => new()
+    {
+        new HttpRequestException("No such host is known. (acme-sandbox.atlassian.net:443)"),
+        new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing."),
+    };
+
+    [Theory]
+    [MemberData(nameof(TransportFailures))]
+    public async Task Site_TransportFailure_ThrowsAtlassianException_WithoutTheHost(Exception failure)
+    {
+        using var handler = new FakeHandler().Fail(failure);
+        using var client = Client(handler);
+
+        var ex = await Assert.ThrowsAsync<AtlassianException>(() => client.SiteAsync(HttpMethod.Put, "/rest/api/3/issue/SCRUM-1"));
+
+        Assert.StartsWith("PUT /rest/api/3/issue/SCRUM-1 could not reach the site", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("acme-sandbox", ex.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Site_ErrorText_HoldsNeitherHostNorCredentials()
     {

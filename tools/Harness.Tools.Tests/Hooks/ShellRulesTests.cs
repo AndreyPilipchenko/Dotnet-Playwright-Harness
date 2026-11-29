@@ -122,6 +122,8 @@ public class ShellRulesTests
         { "curl https://api.example.com --password hunter2", "secret-in-command" },
         { "echo \"password=hunter2\"", "secret-in-command" },
         { "Write-Host $apiKey", "secret-in-command" },
+        { "echo $env:XRAY_CLIENT_SECRET", "secret-in-command" },
+        { "Write-Output $env:ATLASSIAN_API_TOKEN", "secret-in-command" },
         { "sqlcmd -Q \"DELETE FROM users WHERE id=1\"", "sql-delete" },
         { "gh workflow run nightly.yml", "gh-write" },
         { "gh run rerun 123", "gh-write" },

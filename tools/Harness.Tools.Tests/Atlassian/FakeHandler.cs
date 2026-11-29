@@ -29,6 +29,13 @@ internal sealed class FakeHandler : HttpMessageHandler
         return this;
     }
 
+    /// <summary>Queues a transport failure, such as a lost connection or a timeout.</summary>
+    public FakeHandler Fail(Exception exception)
+    {
+        responses.Enqueue(() => throw exception);
+        return this;
+    }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Requests.Add(new(

@@ -153,7 +153,8 @@ internal static partial class ShellRules
     [GeneratedRegex(@"\b(?:cat|type|gc|get-content|more|less|head|tail|sls|select-string|grep|rg|findstr|nl|strings|xxd)\b.*(?:\.env(?:\.[\w-]+)*(?=$|[\s""'|;&>])|\.(?:pfx|pem|key)\b|\.auth(?:[\\/]|\s|$))", I)]
     private static partial Regex SecretFileRead();
 
-    [GeneratedRegex(@"\b(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b.*\b(?:password|passwd|secret|api.?key|token)\b|\b(?:echo|write-host|write-output|printf)\b.*\b(?:password|secret|api.?key|token|connection.?string)\b", I)]
+    // The keyword may follow an underscore, so $env:XRAY_CLIENT_SECRET counts.
+    [GeneratedRegex(@"\b(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b.*(?<![A-Za-z0-9])(?:password|passwd|secret|api.?key|token)\b|\b(?:echo|write-host|write-output|printf)\b.*(?<![A-Za-z0-9])(?:password|secret|api.?key|token|connection.?string)\b", I)]
     private static partial Regex SecretInCommand();
 
     [GeneratedRegex(@"\bdelete\s+from\b", I)]

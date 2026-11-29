@@ -41,6 +41,9 @@ public class SecretScannerTests
         "Password => \"" + StrongValue + "\";",
         "Server=tcp:db.example.com;Database=app;User ID=admin;Pass" + "word=" + StrongValue + ";",
         "access_token: '" + StrongValue + "'",
+        "$env:ATLASSIAN_API_TOKEN = \"" + StrongValue + "\"",
+        "XRAY_CLIENT_SECRET: \"" + StrongValue + "\"",
+        "APP_PASS" + "WORD=" + StrongValue,
     ];
 
     public static TheoryData<string> Clean =>
@@ -55,6 +58,8 @@ public class SecretScannerTests
         "{ \"password\": \"${APP_PASSWORD}\" }",
         "{ \"apiKey\": \"<your-api-key>\" }",
         "{ \"token\": \"{{TOKEN}}\" }",
+        "TOKEN_COUNT = 3",
+        "var token = Environment.GetEnvironmentVariable(\"ATLASSIAN_API_TOKEN\");",
         "{ \"buildHash\": \"a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0\" }",
         "-----BEGIN RSA " + "PRIVATE KEY-----\nMIIEp...etc\n-----END RSA PRIVATE KEY-----",
         "Never commit a line starting with -----BEGIN PRIVATE KEY-----.",
