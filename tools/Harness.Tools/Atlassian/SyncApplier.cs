@@ -49,7 +49,10 @@ internal sealed class SyncApplier(AtlassianClient client, AtlassianSettings sett
             }
             catch (AtlassianException ex)
             {
-                results.Add(new(action, ex.Message));
+                // A push writes in several calls, so a failure can leave Jira half-updated, which the next plan reads as a conflict.
+                results.Add(new(action, action.Kind == SyncActionKind.Push
+                    ? $"{ex.Message}; if the next dry run shows {action.Id} as a conflict, rerun with --take {action.Id}=local to finish the push."
+                    : ex.Message));
                 break;
             }
         }

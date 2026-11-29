@@ -189,8 +189,28 @@ internal static partial class Installer
         }
     }
 
-    private static bool IsHarness(JsonNode? handler) =>
-        handler is JsonObject && handler.ToJsonString().Contains(HarnessMarker, StringComparison.Ordinal);
+    /// <summary>A handler that runs <c>Harness.Tools.dll hook …</c>; a user's own handler running another command stays.</summary>
+    private static bool IsHarness(JsonNode? handler)
+    {
+        if (handler is not JsonObject h)
+        {
+            return false;
+        }
+
+        var parts = new List<string>();
+        if (h["command"] is JsonValue command && command.TryGetValue<string>(out var text))
+        {
+            parts.AddRange(text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        }
+
+        if (h["args"] is JsonArray args)
+        {
+            parts.AddRange(args.Select(a => a is JsonValue v && v.TryGetValue<string>(out var s) ? s : string.Empty));
+        }
+
+        var dll = parts.FindIndex(p => p.Trim('"', '\'').EndsWith(HarnessMarker, StringComparison.Ordinal));
+        return dll >= 0 && dll + 1 < parts.Count && parts[dll + 1] == "hook";
+    }
 
     private static int CountHandlers(JsonObject? container)
     {

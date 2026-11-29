@@ -205,6 +205,26 @@ public sealed class SyncApplierTests : IDisposable
         Assert.Equal("DELETE /rest/api/3/issueLink/777", handler.Requests[6].Method + " " + handler.Requests[6].Uri.AbsolutePath);
     }
 
+    [Fact]
+    public async Task Push_FailingHalfWay_SaysHowToFinishIt()
+    {
+        var record = Write("tc", "TC-001", "---\nid: TC-001\ntitle: T\nrequirements: REQ-001\npriority: high\nautomation: planned\njira: SCRUM-4\n---\n\n## Steps\n\n| # | Action | Expected result |\n|---|---|---|\n| 1 | a | r |\n| 2 | b | s |\n");
+        var keys = new Dictionary<string, string> { ["REQ-001"] = "SCRUM-1" };
+        var item = Item("SCRUM-4", "To Do") with { Id = "10004", Priority = "High" };
+        using var handler = new FakeHandler()
+            .Reply(HttpStatusCode.NoContent)
+            .Reply(HttpStatusCode.OK, "\"token\"")
+            .Reply(HttpStatusCode.OK, """{"data":{"removeAllTestSteps":"ok"}}""")
+            .Reply(HttpStatusCode.OK, """{"data":{"addTestStep":{"id":"s1"}}}""")
+            .Reply(HttpStatusCode.BadGateway);
+        var action = new SyncAction(SyncActionKind.Push, "TC-001", "SCRUM-4", record, item, record.Fields(keys), null, []);
+
+        var error = Assert.Single(await Apply(handler, "tc", [action], keys)).Error;
+
+        Assert.Contains("returned 502", error, StringComparison.Ordinal);
+        Assert.EndsWith("if the next dry run shows TC-001 as a conflict, rerun with --take TC-001=local to finish the push.", error, StringComparison.Ordinal);
+    }
+
     // ── pull and import ──────────────────────────────────────────────────
 
     [Fact]
