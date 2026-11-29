@@ -71,7 +71,7 @@ public abstract class UiTest : PageTest
         {
             if (TraceFiles.Enabled)
             {
-                var path = failed ? TraceFiles.PathFor($"{TestContext.FullyQualifiedTestClassName}.{TestContext.TestName}") : null;
+                var path = failed ? TraceFiles.PathFor($"{TestContext.FullyQualifiedTestClassName}.{TestContext.TestDisplayName}") : null;
                 await Context.Tracing.StopAsync(new() { Path = path });
                 if (path is not null && TraceFiles.MaskOrRemove(path) is { } removed)
                 {

@@ -21,13 +21,15 @@
   </ItemGroup>
 
   <!--
-    The skeleton's Redaction.cs is compiled into this assembly as HarnessTemplates.Framework.Utils,
-    so Templates/RedactionTests.cs runs the real template code. It is marked generated: the
-    consumer project's analyzers govern template code, not these.
+    The skeleton's Redaction.cs and TraceFiles.cs are compiled into this assembly as
+    HarnessTemplates.Framework.Utils, so Templates/RedactionTests.cs and TraceFilesTests.cs run the
+    real template code. They are marked generated: the consumer project's analyzers govern template
+    code, not these.
   -->
-  <PropertyGroup>
-    <RedactionTemplate>$(MSBuildThisFileDirectory)..\..\templates\framework\src\__Name__.Framework\Utils\Redaction.cs</RedactionTemplate>
-  </PropertyGroup>
+  <ItemGroup>
+    <HarnessTemplate Include="$(MSBuildThisFileDirectory)..\..\templates\framework\src\__Name__.Framework\Utils\Redaction.cs" />
+    <HarnessTemplate Include="$(MSBuildThisFileDirectory)..\..\templates\framework\src\__Name__.Framework\Utils\TraceFiles.cs" />
+  </ItemGroup>
 
   <!-- A C# task, because the template's regexes hold quotes and semicolons that MSBuild property functions would mangle. -->
   <UsingTask TaskName="RenderHarnessTemplate" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
@@ -48,23 +50,23 @@
   </UsingTask>
 
   <!-- IntermediateOutputPath (obj\<cfg>\<tfm>\) is set after the project body, so these are set in a target. Clean deletes FileWrites only under it. -->
-  <Target Name="SetRedactionPaths">
+  <Target Name="SetTemplatePaths">
     <PropertyGroup>
-      <RedactionRendered>$(IntermediateOutputPath)HarnessTemplates\Redaction.g.cs</RedactionRendered>
-      <RedactionStamp>$(IntermediateOutputPath)HarnessTemplates\Redaction.stamp</RedactionStamp>
+      <TemplatesRendered>$(IntermediateOutputPath)HarnessTemplates\</TemplatesRendered>
+      <TemplatesStamp>$(IntermediateOutputPath)HarnessTemplates\templates.stamp</TemplatesStamp>
     </PropertyGroup>
   </Target>
 
-  <!-- The stamp is the output: the .g.cs is rewritten only when its text changes, so a touched template neither recompiles nor re-renders. -->
-  <Target Name="RenderRedactionTemplate" DependsOnTargets="SetRedactionPaths" Inputs="$(RedactionTemplate);$(MSBuildProjectFullPath)" Outputs="$(RedactionStamp)">
-    <RenderHarnessTemplate Source="$(RedactionTemplate)" Destination="$(RedactionRendered)" />
-    <Touch Files="$(RedactionStamp)" AlwaysCreate="true" />
+  <!-- The stamp is the output: each .g.cs is rewritten only when its text changes, so a touched template neither recompiles nor re-renders. -->
+  <Target Name="RenderTemplates" DependsOnTargets="SetTemplatePaths" Inputs="@(HarnessTemplate);$(MSBuildProjectFullPath)" Outputs="$(TemplatesStamp)">
+    <RenderHarnessTemplate Source="%(HarnessTemplate.FullPath)" Destination="$(TemplatesRendered)%(HarnessTemplate.Filename).g.cs" />
+    <Touch Files="$(TemplatesStamp)" AlwaysCreate="true" />
   </Target>
 
-  <Target Name="IncludeRedactionTemplate" BeforeTargets="BeforeCompile;CoreCompile" DependsOnTargets="RenderRedactionTemplate">
+  <Target Name="IncludeTemplates" BeforeTargets="BeforeCompile;CoreCompile" DependsOnTargets="RenderTemplates">
     <ItemGroup>
-      <Compile Include="$(RedactionRendered)" />
-      <FileWrites Include="$(RedactionRendered);$(RedactionStamp)" />
+      <Compile Include="@(HarnessTemplate->'$(TemplatesRendered)%(Filename).g.cs')" />
+      <FileWrites Include="@(HarnessTemplate->'$(TemplatesRendered)%(Filename).g.cs');$(TemplatesStamp)" />
     </ItemGroup>
   </Target>
 

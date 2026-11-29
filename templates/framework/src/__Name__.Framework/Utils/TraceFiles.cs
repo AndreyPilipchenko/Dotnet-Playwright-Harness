@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace {{Name}}.Framework.Utils;
 
 /// <summary>
@@ -7,14 +10,23 @@ namespace {{Name}}.Framework.Utils;
 /// </summary>
 public static class TraceFiles
 {
+    // Keeps a trace path well under Windows' 260-character limit; the fingerprint keeps it unique.
+    private const int MaxReadableLength = 100;
+
     private static string? Folder => Environment.GetEnvironmentVariable("TRACE_DIR");
 
     public static bool Enabled => !string.IsNullOrEmpty(Folder);
 
+    /// <summary>
+    /// The readable test name, shortened, then a fingerprint of the exact full name. Tests run in
+    /// parallel, so two tests or data rows that would read alike (<c>"a b"</c> and <c>"a_b"</c>) must
+    /// never share a file. The same test gets the same file on every run.
+    /// </summary>
     public static string PathFor(string testName)
     {
         var safeName = string.Concat(testName.Select(c => char.IsLetterOrDigit(c) || c is '.' or '-' or '_' ? c : '_'));
-        return Path.Combine(Folder!, safeName + ".zip");
+        var fingerprint = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(testName)))[..8];
+        return Path.Combine(Folder!, $"{safeName[..Math.Min(safeName.Length, MaxReadableLength)]}-{fingerprint}.zip");
     }
 
     /// <summary>Masks the saved trace. Returns null when it was masked, or the line to write to the test output when it had to be deleted.</summary>
