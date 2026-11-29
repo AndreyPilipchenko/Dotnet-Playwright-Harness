@@ -265,3 +265,18 @@ Documented at code.claude.com/docs/en/workflows.
   - `hook pre-shell` asks before `chaos run`, unless `--dry=actions` or `--dry=activities` is given.
 - **Not used:** Chaos Toolkit's own agent skill (`chaos skills install`). The harness doesn't copy it. The user may install it through their tool.
 - **Not verified:** the cloud extensions (`chaostoolkit-aws` 0.35.1, `chaostoolkit-azure` 0.17.0, `chaostoolkit-google-cloud-platform` 0.37.0). They are listed in chaos-testing only as unverified recipes.
+
+## Atlassian client libraries: AdfDotNet, Atlassian.SDK (checked 2026-11-29)
+
+**AdfDotNet 1.0.0 (Markdown ↔ ADF): rejected.**
+
+1. **Read:** a typed ADF model with Markdown (on Markdig), HTML and JSON (on Newtonsoft.Json) converters. Its README says that unknown Markdown and HTML are dropped, ADF types it doesn't model are "silently dropped (a node together with its content)", and media is dropped.
+2. **Provenance:** `decimvs/AdfDotNet`, MIT license, one author, one release (`AdfDotNet.Converters.Markdown` 1.0.0, 2026-09-30, netstandard2.0). `AdfDotNet.Converters.Markdown` depends on `AdfDotNet.Core`, `AdfDotNet.Json.Newtonsoft`, `Markdig` and `Microsoft.Extensions.DependencyInjection.Abstractions`.
+3. **Tested** in a scratch console app with the cases of `Harness.Tools.Tests/Atlassian/ConverterTests.cs` and the Phase 3 spike's ADF payloads (`MarkdownToAdfConverter.Convert`, `AdfToMarkdownConverter.Convert`):
+   - The spike's story Markdown → ADF differed from what the spike sent only by the missing `orderedList` `attrs.order`. ADF → Markdown wrote the link as `[a link](<https://example.com/a>)`, so the Markdown round trip was not unchanged.
+   - **Text was lost or changed:** a soft line break joined the words (`one\ntwo` → `onetwo`, also in a quote: `a quotemore`). `![logo](logo.png)`, `<div>html</div>` and a pipe table with no delimiter row became an empty paragraph. `a <b> & "c"` lost `<b>`. ADF → Markdown dropped a `layoutSection` with its text, a `mediaSingle`, and the `underline` mark, with no error.
+   - There is no storage-format output. Its HTML has `<li><p>…</p></li>`, no `<tbody>`, and `<pre><code>` instead of the `code` macro.
+4. **With and without:** the harness rule is that nothing in a record is dropped. Content outside the subset is kept as a code block. AdfDotNet breaks this rule in both directions, and it adds four packages to every consumer project.
+5. **Decision: rejected.** `Harness.Tools/Atlassian/Adf.cs` and `Storage.cs` are written by hand for the spiked subset.
+
+**Atlassian.SDK (Jira): rejected without a spike.** On NuGet, its newest release (13.0.0) is from 2022-03-13. It depends on RestSharp and Newtonsoft.Json. Nothing found says it supports Jira REST v3 (ADF descriptions) or `POST /rest/api/3/search/jql`, which the Phase 3 spike verified; the old search API returns 410. There is also no .NET client for Xray Cloud's GraphQL and import API, or for Confluence v2. The harness's `AtlassianClient` is a thin `HttpClient` wrapper over the spiked calls.
