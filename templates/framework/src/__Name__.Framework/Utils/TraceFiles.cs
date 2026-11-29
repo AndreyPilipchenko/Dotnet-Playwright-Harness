@@ -25,7 +25,8 @@ public static class TraceFiles
     public static string PathFor(string testName)
     {
         var safeName = string.Concat(testName.Select(c => char.IsLetterOrDigit(c) || c is '.' or '-' or '_' ? c : '_'));
-        var fingerprint = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(testName)))[..8];
+        // Lower-cased by hand: the lower-case hex API is net9+, and net8.0 is a supported target.
+        var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(testName)), 0, 4).ToLowerInvariant();
         return Path.Combine(Folder!, $"{safeName[..Math.Min(safeName.Length, MaxReadableLength)]}-{fingerprint}.zip");
     }
 

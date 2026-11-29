@@ -11,8 +11,7 @@ Each spike ran two tests against `Page.SetContentAsync`, one passing and one fai
 
 Not verified yet:
 
-- SDK 8 and 9
-- parallel execution beyond the 27-test spike in "Parallel runs" below
+- parallel execution beyond the 27-test and 21-test spikes in "Parallel runs" below
 
 Firefox and WebKit, and the skeleton on Linux, were verified later. See "Firefox and WebKit" below and "GitHub Actions".
 
@@ -127,7 +126,18 @@ Spiked on a scaffolded NUnit project (net10.0, `LangVersion=latest`, `AnalysisMo
 
 - The checker (Roslyn `Microsoft.CodeAnalysis.CSharp` 5.9.0, default parse options) sees members inside an `extension` block. A badly named `Task` method was reported as `async-naming` in both forms.
 - `Utils/Extensions/` maps to the Utils layer with no change to `LayerMap`.
-- Not verified: the C# 14 block form when `--target-framework` is not `net10.0`.
+- The C# 14 block form also builds with 0 warnings on `net8.0` and `net9.0` (2026-11-29, see "Target frameworks net8.0 and net9.0"). It was built only, not run, on those targets.
+
+## Target frameworks net8.0 and net9.0 (verified 2026-11-29)
+`global.json` pins SDK 10 (`10.0.100`, `latestFeature`), so `--target-framework` changes only the target, never the SDK. Spike: SDK 10.0.403 on Windows 11, with runtimes 8.0.17 and 9.0.20 installed. The skeleton was scaffolded with `--target-framework net8.0` and `net9.0` on NUnit, xUnit and MSTest, then built, Chromium installed through `bin/Debug/<tfm>/playwright.ps1`, and the skeleton test run with `--report-trx`:
+
+| | NUnit | xUnit | MSTest |
+|---|---|---|---|
+| net8.0 | build 0 warnings, 1/1 passed | same | same |
+| net9.0 | build 0 warnings, 1/1 passed | same | same |
+
+- net8.0 first failed to build: the skeleton used two net9+ APIs, `System.Threading.Lock` (BrowserDiagnostics) and `Convert.ToHexStringLower` (TraceFiles). They are now `object` with `lock` and `Convert.ToHexString(…, 0, 4).ToLowerInvariant()`, and `ScaffolderTests.RealTemplates_UseNoNet9OnlyApis` keeps them out.
+- The same packages from "Packages" restore on all three targets; no version differs by target.
 
 ## Playwright and data patterns used by the specialist skills (verified 2026-11-08)
 
@@ -434,7 +444,7 @@ Latest releases, read with `gh` from each repository. The templates pin the majo
 - This repository's own workflow passed on GitHub Actions (run 42502518073): tool build, tests and `validate-skills` on `ubuntu-latest` and `windows-latest`, `Test-Setup` on both PowerShell editions, and each framework's skeleton scaffolded, built and run on `ubuntu-latest`. So Linux and `install --with-deps chromium` are verified for the skeleton.
 - `concurrency` with `group: ${{ github.workflow }}-${{ github.ref }}` and `cancel-in-progress: true` (2026-11-22): this repository's CI has used it since #35, and the PR and `main` runs of #35 and #36 all passed with it. `static-checks.yml` uses the same block. Nightly and smoke keep `cancel-in-progress: false`, so a test run is never cut short.
 - **Browser cache, decided against (2026-11-22):** measured in the `main` run of #36 on `ubuntu-latest`. The install step took 16–53 s. In a WebKit job, 46 s of that was apt (`--with-deps`) and 3 s the browser download; in a Chromium job, about 8 s apt and 9 s download. A cache of `~/.cache/ms-playwright` skips only the download, so it would save at most those 3–9 s a job, minus the time to restore it. That restore time was not measured (no cache was tried); it is an estimate of a few seconds. Revisit if downloads grow or runners lose their fast CDN path.
-- **Not verified:** the workflows that `scaffold-ci` generates on GitHub Actions (including an empty `BASE_URL` on Linux and the baseline cache), and `actionlint`. All 16 YAML files parse. Firefox and WebKit: see the next section.
+- **Not verified:** the workflows that `scaffold-ci` generates on GitHub Actions (including an empty `BASE_URL` on Linux and the baseline cache). All 16 YAML files parse. `actionlint` 1.7.12 reports 0 errors on every rendered workflow and on this repository's `ci.yml` (2026-11-29; command and vetting in `docs/external-tools.md`). Firefox and WebKit: see the next section.
 
 ## Firefox and WebKit (spike 2026-11-21, Microsoft.Playwright 1.64.1)
 
@@ -460,7 +470,21 @@ Each framework's skeleton was scaffolded, built with 0 warnings, and its greetin
   - `dashboard --run regression-chromium=… --run regression-firefox=… --run regression-webkit=…` exited 0, and the page names each run.
   - The `scaffold-ci` nightly loop builds one `--run regression-<browser>=artifacts/results-regression-<browser>` per chosen browser. A browser with no results folder is still passed, and the dashboard lists it under "No results from" (an existing behaviour of `dashboard`; it fails only when every run is empty).
 - **On the runner:** the repository's CI skeleton matrix passed on `ubuntu-latest` in run 44879879401 (2026-11-21, commit 48be1eb). That covers all 9 jobs, framework × browser, each scaffolded, built, installed with `--with-deps` and run.
-- **Not verified:** real navigation on Firefox and WebKit (the greeting test sets content), Windows `--with-deps`, macOS, and branded channels.
+- **Not verified:** Windows `--with-deps`, macOS, and branded channels.
+
+**Real navigation (spike 2026-11-29, same browser builds).** Each framework's skeleton got four tests against Toolshop (`sprint5-with-bugs`, UI `http://localhost:4200` through `BASE_URL`, API `http://localhost:8091`):
+- the home page lists products;
+- a search for "pliers" shows its caption and a matching product;
+- a product page adds the product to the cart, and the cart badge shows 1;
+- the login page (hash route `/#/auth/login`) signs in with `CUSTOMER_EMAIL` and `CUSTOMER_PASSWORD` through `Secrets.Get`, and "My account" opens.
+
+| | Windows 11 (host, SDK 10.0.403) | Linux: Ubuntu 24.04.5 in `mcr.microsoft.com/dotnet/sdk:10.0` (SDK 10.0.404, pwsh 7.6.10) |
+|---|---|---|
+| NUnit: chromium, firefox, webkit | 5/5 passed each (4 + greeting), exit 0 | 5/5 passed each, exit 0 |
+| xUnit v3: chromium, firefox, webkit | 5/5 passed each, exit 0 | 5/5 passed each, exit 0 |
+| MSTest v4: chromium, firefox, webkit | 5/5 passed each, exit 0 | 5/5 passed each, exit 0 |
+
+- In the container, Toolshop runs on the host. Its UI calls the API at `localhost:8091`, so `socat` forwarded `localhost:4200` and `localhost:8091` to `host.docker.internal`, and the browsers saw the same URLs as on Windows. On a CI runner the app runs on the runner itself (see the chaos-testing recipes), so no forwarding is needed there.
 
 ## Parallel runs (spike 2026-11-22, Windows 11, Chromium, Microsoft.Playwright 1.64.1)
 
@@ -475,7 +499,19 @@ Each framework's skeleton plus six generated classes: 27 tests, of which 8 fail 
 
 - **Found and fixed:** trace files were named by the sanitized test name alone. On every framework, the two look-alike rows shared one file, so one trace was lost. On MSTest, the base class passed `TestName`, so every failing row of a test shared one file, and with method-level parallelism two rows wrote it at once. One run logged `Trace … was NOT masked and could NOT be deleted (IOException)`.
 - `PathFor` now uses the readable name (cut to 100 characters) plus `-` and the first 8 hex digits of the SHA-256 of the full name. The MSTest base class passes `TestDisplayName`. After the fix: 8 traces for 8 failures, no masking or deletion problems, in all 9 runs.
-- Not covered: sign-in sessions (`Roles`) under parallel load, and suites far larger than 27 tests.
+- Not covered: suites far larger than 27 tests.
+
+**Sign-in sessions under parallel load (spike 2026-11-29, Windows 11, Chromium, net10.0).** Each framework's skeleton got three roles in `Roles.cs` (`customer`, `shopper`, `admin`, each `Role.ThroughLoginPage` on a stand-in page served through `RouteAsync`, whose sign-in sets the cookie `sid=<role>`). It also got 10 classes of 2 tests, spread over the three roles. Each test loads the stand-in page with its role's saved state, waits 500 ms and expects its own role's cookie, so a test that got another role's session would fail. The template defaults for parallelism were used. Toolshop can't be used here, because it keeps its sign-in in session storage (see "Sign in once per role").
+
+| | NUnit | xUnit v3 | MSTest v4 |
+|---|---|---|---|
+| One run, 21 tests | 21/21 passed | same | same |
+| Overlap (sum of test times ÷ first start to last end) | 9.4× | 9.4× | 14.0× |
+| Two `dotnet test` runs at once from the same output folder, 3 rounds | 6 of 6 runs 21/21 passed | same | same |
+| Sign-ins per run (one log file per process) | 3, one per role, in all 7 runs | same | same |
+| `.auth` after the runs | empty | empty | empty |
+
+- No test saw another role's session. Each run kept its sessions in its own `.auth/<run-id>/` folder, and no run's output or TRX mentions an `IOException` or a file in use by another process.
 
 ## Chaos Toolkit (spike 2026-11-29, Windows 11, Docker Desktop 4.97 / Engine 29.9.2, NUnit skeleton, Chromium)
 

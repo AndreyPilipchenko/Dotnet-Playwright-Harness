@@ -16,7 +16,7 @@ public sealed partial class BrowserDiagnostics
     private const int MaxStored = 4000;
 
     private readonly List<string> _lines = [];
-    private readonly Lock _gate = new();
+    private readonly object _gate = new(); // not System.Threading.Lock: that is net9+, and net8.0 is a supported target
     private int _dropped;
 
     private BrowserDiagnostics()
