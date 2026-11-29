@@ -506,9 +506,20 @@ Installed into a venv: `python -m venv`, then `pip install chaostoolkit==1.21.4 
 - **On GitHub Actions** (`ubuntu-latest`, Python 3.12 via `actions/setup-python@v7`): the repository's `chaos-layer` job passed for NUnit, xUnit and MSTest in the PR run 46237937032 and the `main` run 46237948427 of #39 (2026-11-29). For each framework, the job rendered all four experiments and installed `chaos/requirements.txt` with pip. `import baseline_gate` worked, and every experiment passed `chaos validate` and `chaos run --dry=activities`.
 - **Found and fixed (2026-11-29): the gate could not be imported without the Toxiproxy extension.** `baseline_gate.py` imported `logzero`. `chaostoolkit-lib` 1.45.1 doesn't require it; of the pinned packages, only `chaostoolkit-toxiproxy` 0.3.1 lists it (the PyPI `requires_dist` of it and of `chaostoolkit-kubernetes` were checked). In a new venv from a `--targets docker` `requirements.txt`, `import baseline_gate` raised `ModuleNotFoundError`, so `chaos.yml` would have stopped at "Check the baseline gate". The earlier runs and the `chaos-layer` CI job installed every target, which hid it. The gate now logs through the standard library logger `chaostoolkit`, and a test limits it to standard library imports.
 - **Real probe on all three frameworks (2026-11-29, Windows 11, Python 3.14.3, docker target only):** after the fix, each skeleton plus one `chaos` UI test ran `docker-stop.yaml` against Toolshop with the API stopped. Each gave: baseline met, method and rollback succeeded, `deviated: true`, exit 1, a TRX with exactly 1 test (so the NUnit, MSTest and xUnit filters match under the probe), and one trace under `TRACE_DIR`.
+- **`chaos.yml` for real (2026-11-29, `ubuntu-latest`, Python 3.12.16, docker target):** a throwaway repository, `AndreyPilipchenko/harness-chaos-proof`, with one branch per framework: the skeleton, `scaffold-ci`, `scaffold-chaos --targets docker` and one `chaos` UI test. The rendered workflow got three extra steps: arm64 emulation, one that starts Toolshop with `docker compose` on the runner, and a container dump on failure (it never ran). Every journal had `rollbacks` `succeeded`, every TRX held exactly 1 test, and `secret-scan` passed before the upload.
+
+| Run | Framework | Setup | Job | Journal |
+|---|---|---|---|---|
+| 46245750112 | NUnit | API container stopped by the experiment | failed at the verdict step only | `completed`, `deviated: true`; 1 trace |
+| 46245994079 | xUnit v3 | same | same | same |
+| 46246225388 | MSTest v4 | same | same | same |
+| 46246503948 | NUnit | `CHAOS_CONTAINER` set to the unrelated mailcatcher container | passed | `completed`, `deviated: false`; no trace |
+| 46246730264 | NUnit | `BASE_URL` set to a closed port | failed at the verdict step only | `failed`, baseline not met, no method run; 1 trace. The console says `completed` before the gate's error line; the saved journal says `failed` |
+
+- **arm64-only images:** Toolshop's `web` and `cron` images are linux/arm64 only. On the amd64 runner, `docker compose up` only warned and started them, and the start step timed out after 900 s (run 46244372466). With `docker/setup-qemu-action@v4` (`platforms: arm64`) before it, the step took 36 s. Docker Desktop emulates arm64, so the local rehearsal didn't show this.
 - **Not verified:**
-  - the generated `chaos.yml` against a real environment;
-  - a real fault on Linux;
+  - the `kubernetes` and `toxiproxy` targets with a real fault on Linux or through `chaos.yml`;
+  - `chaos.yml` against an environment outside the runner (`DOCKER_HOST`, a self-hosted runner);
   - cloud targets (`chaostoolkit-aws` 0.35.1, `chaostoolkit-azure` 0.17.0, `chaostoolkit-google-cloud-platform` 0.37.0; there is no sandbox account);
   - `chaos skills install`.
 

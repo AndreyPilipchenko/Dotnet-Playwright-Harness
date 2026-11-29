@@ -11,6 +11,38 @@ The verified targets are what `scaffold-chaos` renders. Versions and results are
 - To pause instead of stop, use `docker pause`/`docker unpause` in the method and the rollback.
   **Not verified.**
 
+## Starting the application on the runner
+
+`chaos.yml` tests an environment that already runs. If the application can start with
+`docker compose` on the runner, the experiment's Docker CLI reaches it there. Add the step to the
+project's `chaos.yml`, between "Check the baseline gate" and "Run the experiment". The template
+doesn't have it, because it differs for every application.
+
+This shape passed on `ubuntu-latest` with a public demo shop (see the matrix):
+
+```yaml
+      - name: Start the application under test
+        run: |
+          docker compose -p app up -d
+          wait_for() { timeout 900 bash -c "until curl -sf -o /dev/null '$1'; do sleep 5; done"; }
+          wait_for http://localhost:4200
+          # Seed or migrate here, with docker compose -p app exec -T <service> <command>.
+
+      - name: Show the containers when the start failed
+        if: failure()
+        run: docker compose -p app ps -a && docker compose -p app logs --tail 20
+```
+
+- Set `BASE_URL` to the runner's address, such as `http://localhost:4200`, and `CHAOS_CONTAINER` to
+  the name compose gives the container (`<project>-<service>-1`).
+- Wait for what the tests need, not just for the containers to start. Put a `timeout` on every wait.
+- An image built only for arm64 doesn't run on an amd64 runner. Compose only warns, and the wait
+  then times out. Docker Desktop emulates arm64, so it works locally. Add
+  `docker/setup-qemu-action@v4` with `platforms: arm64` before the start step. It is a third-party
+  action, so ask the user first.
+- A dump of container logs can hold secrets, and `secret-scan` doesn't read the job log. Leave it
+  out when the environment logs credentials.
+
 ## Kubernetes
 
 - `chaosk8s` uses the current kubectl context. Check it with `kubectl config current-context` before
