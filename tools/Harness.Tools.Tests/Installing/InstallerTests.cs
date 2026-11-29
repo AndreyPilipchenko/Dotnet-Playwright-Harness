@@ -174,6 +174,29 @@ public class InstallerTests
     }
 
     [Fact]
+    public void UserHandlers_ThatRunOtherHarnessCommands_Stay()
+    {
+        using var root = new TempDir();
+        root.Write(".claude/settings.json", """
+            {
+              "hooks": {
+                "Stop": [ { "hooks": [
+                  { "type": "command", "command": "dotnet .harness/tools/bin/Harness.Tools.dll check-conventions" },
+                  { "type": "command", "command": "dotnet", "args": ["${CLAUDE_PROJECT_DIR}/.harness/tools/bin/Harness.Tools.dll", "traceability"] }
+                ] } ]
+              }
+            }
+            """);
+
+        Install(root);
+
+        var stop = Handlers(Settings(root)).Where(h => h.Event == "Stop").Select(h => h.Handler.ToJsonString()).ToList();
+        Assert.Equal(2, stop.Count);
+        Assert.Contains(stop, h => h.Contains("check-conventions", StringComparison.Ordinal));
+        Assert.Contains(stop, h => h.Contains("traceability", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void StaleHarnessHandlers_AreReplaced_ButUserHandlersInTheSameGroupStay()
     {
         using var root = new TempDir();

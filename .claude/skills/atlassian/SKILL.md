@@ -60,6 +60,7 @@ Sync `req` before `tc`, because a TC's Xray coverage needs its requirements' key
    - Blocked, with the reason;
    - and the number in sync.
 2. Show it to the user. Then `--apply`. The first error stops the run, and a rerun goes on from there.
+   A push that failed half-way shows as a conflict next time. Tell the user that is the likely cause and offer `--take <ID>=local`, as the error says.
 3. **Conflict** (both sides changed): never pick a side yourself. Show the differences and ask.
    Then `--take <ID>=local` or `--take <ID>=jira`.
 4. **In Jira only**: add `--import <KEY>` only for the issues the user names. A new record gets

@@ -62,6 +62,11 @@ try {
     Get-ChildItem -LiteralPath (Join-Path $repo 'tools\Harness.Tools') | Where-Object { $_.Name -notin @('bin', 'obj') } |
         Copy-Item -Recurse -Destination $toolCopy
 
+    # Local files a maintainer may leave under .claude (a Claude Code worktree, a plan) must not ship.
+    $stray = Join-Path $harness '.claude\worktrees\spike'
+    New-Item -ItemType Directory -Force -Path $stray | Out-Null
+    Set-Content -LiteralPath (Join-Path $stray 'notes.md') -Value 'local'
+
     $project = Join-Path $work 'shop-tests'
     $setup = Join-Path $harness 'scripts\setup.ps1'
 
@@ -81,6 +86,8 @@ try {
     Check 'copies setup and update' ((Test-Path (Join-Path $project '.harness\setup.ps1')) -and (Test-Path (Join-Path $project '.harness\update.ps1')))
     Check 'copies the templates' (Test-Path (Join-Path $project '.harness\templates\settings.harness.json'))
     Check 'copies the agents' (Test-Path (Join-Path $project '.claude\agents\suite-runner.md'))
+    Check 'copies the skills' (Test-Path (Join-Path $project '.claude\skills\pom-architecture\SKILL.md'))
+    Check 'copies nothing else from .claude' (-not (Test-Path (Join-Path $project '.claude\worktrees')))
     $projectJson = Read-Json (Join-Path $project '.harness\project.json')
     Check 'records the framework' ($projectJson.framework -eq 'nunit' -and $projectJson.name -eq 'Acme.Shop')
     Check 'prints the scaffold command with the recorded values' ($r.Output -match 'scaffold --framework nunit --name Acme\.Shop ')

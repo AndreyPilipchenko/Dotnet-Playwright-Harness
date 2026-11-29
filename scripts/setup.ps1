@@ -68,7 +68,9 @@ function Get-PayloadFiles([string]$HarnessRoot) {
     $sets = @(
         @{ Source = 'tools\Harness.Tools'; Destination = '.harness/tools/Harness.Tools' },
         @{ Source = 'templates'; Destination = '.harness/templates' },
-        @{ Source = '.claude'; Destination = '.claude' }
+        # Only skills and agents: anything else under .claude (settings, worktrees, plans) is the maintainer's own.
+        @{ Source = '.claude\skills'; Destination = '.claude/skills' },
+        @{ Source = '.claude\agents'; Destination = '.claude/agents' }
     )
     foreach ($set in $sets) {
         $folder = Join-Path $HarnessRoot $set.Source
@@ -77,7 +79,6 @@ function Get-PayloadFiles([string]$HarnessRoot) {
         foreach ($file in $files) {
             $relative = $file.FullName.Substring($folder.Length).TrimStart('\', '/')
             if (('\' + $relative) -match $skip) { continue }
-            if ($set.Source -eq '.claude' -and $relative -match '^settings(\.local)?\.json$') { continue }
             $map[($set.Destination + '/' + $relative.Replace('\', '/'))] = $file.FullName
         }
     }
@@ -89,7 +90,6 @@ function Get-PayloadFiles([string]$HarnessRoot) {
         'scripts\update.ps1'             = '.harness/update.ps1'
         'LICENSE'                        = '.harness/LICENSE'
         'NOTICE.md'                      = '.harness/NOTICE.md'
-        '.mcp.json'                      = '.mcp.json'
     }
     foreach ($source in $singles.Keys) {
         $path = Join-Path $HarnessRoot $source
