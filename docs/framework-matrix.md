@@ -718,4 +718,11 @@ A new NUnit project (`setup.ps1`, name `Shop.Pilot`) against Toolshop and the sa
 - No folder is defined for a Markdown status page (stage 7 chose `docs/qa/status/`).
 - `hook-events.jsonl` doesn't say what triggered a rule, so the retro could only guess why `env-dump` fired.
 
+**Fixed in the same change:**
+- automate-test's observe reference and execute-test take the app URL from `.playwright/cli.config.json`, or ask, and never read `BASE_URL` in a shell.
+- The `atlassian-write` reason names imports.
+- plan-tracker puts Markdown status pages in `docs/qa/status/`.
+
+The `cd`/`Set-Location` compounds stay: suite-runner's `Set-Location '<folder>'; ` prefix is how the rerun hook tells a scratch copy from the project. The label and per-record sync findings are a separate change.
+
 The sandbox was cleaned: SCRUM-32, 33 and 34 return 404.

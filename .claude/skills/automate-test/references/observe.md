@@ -21,6 +21,8 @@ npx --yes @playwright/cli@0.1.23 --version     # availability check: prints 0.1.
 
 If that fails (no Node, or no network for npx), use the probe-test fallback below.
 
+**The app's URL.** If `.playwright/cli.config.json` exists, its allowed origins are the application's, so use them. Otherwise ask the user, and confirm it isn't production. Don't read `BASE_URL` in a shell: `hook pre-shell` asks before any command that reads environment variables (`env-dump`). The tests read it themselves.
+
 **Once per project:** limit the browser to the application's origin. Copy
 [`../assets/cli.config.json`](../assets/cli.config.json) to `.playwright/cli.config.json` and
 replace the origin with the one from `BASE_URL`, such as `https://shop.test.example`. The CLI reads
