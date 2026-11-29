@@ -5,8 +5,8 @@ namespace Harness.Tools.Tests.Atlassian;
 
 public class ConverterTests
 {
-    /// <summary>The Markdown of the spike's story description, in the form the converter writes.</summary>
-    private const string StoryMarkdown = """
+    /// <summary>The Markdown of the spike's story description, in the form the converter writes (\n line endings, whatever the checkout's).</summary>
+    private static readonly string StoryMarkdown = """
         ## Acceptance criteria
 
         Plain, **bold**, *italic*, `code` and [a link](https://example.com/a)
@@ -24,7 +24,7 @@ public class ConverterTests
         | Input | Expected |
         | --- | --- |
         | a | b |
-        """;
+        """.ReplaceLineEndings("\n");
 
     /// <summary>The spike's Confluence page body, as sent (Confluence then added ac:schema-version and ac:macro-id).</summary>
     private const string PageStorage =
@@ -104,7 +104,8 @@ public class ConverterTests
     }
 
     [Theory]
-    [InlineData("> a quote\n> more")]
+    [InlineData(">> a nested quote")]
+    [InlineData("> - a list in a quote")]
     [InlineData("- one\n  - nested")]
     [InlineData("![logo](logo.png)")]
     [InlineData("<div>html</div>")]
@@ -123,11 +124,34 @@ public class ConverterTests
     [Fact]
     public void OutOfSubsetMarkdown_KeepsEveryLine()
     {
-        var markdown = "intro\n\n> a quote\n> more\n\nafter";
+        var markdown = "intro\n\n<div>a</div>\n<p>b</p>\n\nafter";
 
         var back = Adf.ToMarkdown(Adf.FromMarkdown(markdown));
 
-        Assert.Equal("intro\n\n```\n> a quote\n> more\n```\n\nafter", back);
+        Assert.Equal("intro\n\n```\n<div>a</div>\n<p>b</p>\n```\n\nafter", back);
+    }
+
+    [Fact]
+    public void Blockquote_RoundTrips_AsTheSpikeSentIt()
+    {
+        const string markdown = "> Users **sign in**.\n>\n> Second paragraph.";
+        var expected = JsonNode.Parse("""
+            {"version":1,"type":"doc","content":[{"type":"blockquote","content":[
+              {"type":"paragraph","content":[{"type":"text","text":"Users "},{"type":"text","text":"sign in","marks":[{"type":"strong"}]},{"type":"text","text":"."}]},
+              {"type":"paragraph","content":[{"type":"text","text":"Second paragraph."}]}]}]}
+            """)!;
+
+        var adf = Adf.FromMarkdown(markdown);
+
+        AssertSameJson(expected, adf);
+        Assert.Equal(markdown, Adf.ToMarkdown(adf));
+        Assert.Equal("<blockquote><p>Users <strong>sign in</strong>.</p><p>Second paragraph.</p></blockquote>", Storage.FromMarkdown(markdown));
+    }
+
+    [Fact]
+    public void Blockquote_LinesWithoutASpaceAndContinuedLines_AreOneParagraph()
+    {
+        Assert.Equal("> one two", Adf.ToMarkdown(Adf.FromMarkdown(">one\n> two")));
     }
 
     [Fact]

@@ -8,12 +8,12 @@ namespace Harness.Tools.Atlassian;
 /// <summary>
 /// Markdown ↔ Atlassian Document Format for the subset the Phase 3 spike round-tripped (framework-matrix,
 /// "Atlassian Cloud"): ATX headings, paragraphs, bold, italic, code, links, one-level <c>-</c> and <c>1.</c>
-/// lists, fenced code and pipe tables with a header row. Nothing is dropped: Markdown outside the subset
+/// lists, fenced code, pipe tables with a header row, and one-level quotes of paragraphs (Phase 4b spike). Nothing is dropped: Markdown outside the subset
 /// becomes a code block holding the original lines, and an ADF block outside it a <c>json</c> code block.
 /// </summary>
 internal static partial class Adf
 {
-    private enum Line { Blank, Heading, Fence, Bullet, Ordered, Table, Plain, Other }
+    private enum Line { Blank, Heading, Fence, Bullet, Ordered, Table, Quote, Plain, Other }
 
     // ── Markdown → ADF ───────────────────────────────────────────────────
 
@@ -49,6 +49,10 @@ internal static partial class Adf
                     var rows = Take(lines, ref i, Line.Table);
                     blocks.Add(Table(rows) ?? CodeBlock(string.Join('\n', rows), null));
                     break;
+                case Line.Quote:
+                    var quoted = Take(lines, ref i, Line.Quote);
+                    blocks.Add(Quote(quoted) ?? CodeBlock(string.Join('\n', quoted), null));
+                    break;
                 case Line.Plain:
                     blocks.Add(Node("paragraph", Inline(string.Join(' ', Take(lines, ref i, Line.Plain)))));
                     break;
@@ -76,7 +80,8 @@ internal static partial class Adf
         _ when line.StartsWith("- ", StringComparison.Ordinal) => Line.Bullet,
         _ when OrderedLine().IsMatch(line) => Line.Ordered,
         _ when line.StartsWith('|') => Line.Table,
-        _ when char.IsWhiteSpace(line[0]) || line[0] is '>' or '<' || line.StartsWith("![", StringComparison.Ordinal)
+        _ when line.StartsWith('>') => Line.Quote,
+        _ when char.IsWhiteSpace(line[0]) || line[0] == '<' || line.StartsWith("![", StringComparison.Ordinal)
             || line.StartsWith("* ", StringComparison.Ordinal) || line.StartsWith("+ ", StringComparison.Ordinal) => Line.Other,
         _ => Line.Plain,
     };
@@ -124,6 +129,30 @@ internal static partial class Adf
 
         return Node("table", new JsonArray([.. cells.Select((row, n) => (JsonNode)Node("tableRow", new JsonArray([..
             row.Select(cell => (JsonNode)Node(n == 0 ? "tableHeader" : "tableCell", new JsonArray(Node("paragraph", Inline(cell)))))])))]));
+    }
+
+    /// <summary>A one-level quote of paragraphs (a bare <c>&gt;</c> line separates them), or null when it holds anything else.</summary>
+    private static JsonObject? Quote(List<string> quoted)
+    {
+        var inner = quoted.Select(l => l.Length > 1 && l[1] == ' ' ? l[2..] : l[1..]).ToList();
+        if (inner.Any(l => Classify(l) is not (Line.Plain or Line.Blank)))
+        {
+            return null;
+        }
+
+        var paragraphs = new JsonArray();
+        for (var i = 0; i < inner.Count;)
+        {
+            if (Classify(inner[i]) == Line.Blank)
+            {
+                i++;
+                continue;
+            }
+
+            paragraphs.Add(Node("paragraph", Inline(string.Join(' ', Take([.. inner], ref i, Line.Plain)))));
+        }
+
+        return paragraphs.Count == 0 ? null : Node("blockquote", paragraphs);
     }
 
     // shortcut: an escaped \| inside a cell splits it; handle escapes if records start using them.
@@ -221,6 +250,9 @@ internal static partial class Adf
                     : null;
             case "table" when HasOnlyAttrs(node):
                 return TableMarkdown(node!);
+            case "blockquote" when HasOnlyAttrs(node):
+                var paragraphs = Children(node).Select(p => Type(p) == "paragraph" && HasOnlyAttrs(p) ? Inline(p) : null).ToList();
+                return paragraphs.Count == 0 || paragraphs.Any(p => string.IsNullOrEmpty(p)) ? null : string.Join("\n>\n", paragraphs.Select(p => "> " + p));
             default:
                 return null;
         }
