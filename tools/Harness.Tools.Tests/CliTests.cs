@@ -32,6 +32,23 @@ public class CliTests
     }
 
     [Fact]
+    public void Help_ListsTheAtlassianCommands()
+    {
+        var (_, io) = Run("--help");
+
+        Assert.Contains("atlassian check", io.Out.ToString(), StringComparison.Ordinal);
+        Assert.Contains("atlassian-sync", io.Out.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AtlassianWithoutCheck_IsAnUnknownCommand()
+    {
+        var (code, _) = Run("atlassian");
+
+        Assert.Equal(ExitCodes.Usage, code);
+    }
+
+    [Fact]
     public void UnknownCommand_ReturnsUsageCode_AndNamesTheCommand()
     {
         var (code, io) = Run("frobnicate");

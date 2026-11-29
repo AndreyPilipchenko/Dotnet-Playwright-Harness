@@ -50,6 +50,7 @@ internal static partial class ShellRules
         new("sql-delete", SqlDelete(), "DELETE FROM removes database rows"),
         new("gh-write", GhWrite(), "this gh command changes GitHub (runs, PRs, issues, releases, secrets or the repo)"),
         new("chaos-run", ChaosRun(), "chaos run injects a fault into a shared environment; --dry=activities checks it without one"),
+        new("atlassian-write", AtlassianWrite(), "writes to Jira, Xray or Confluence, which other people see; run it without --apply first to see the plan"),
     ];
 
     public static ShellDecision Evaluate(string command, Func<string?> currentBranch, bool allowCommitPush)
@@ -164,4 +165,8 @@ internal static partial class ShellRules
     // --dry=actions and --dry=activities skip the method, so no fault; --dry=probes still injects it.
     [GeneratedRegex(@"\bchaos(?:\.exe)?\s(?:[^|;&]*\s)?run\b(?![^|;&]*\s--dry[=\s]+(?:actions|activities)\b)", I)]
     private static partial Regex ChaosRun();
+
+    // Only --apply writes; the same command without it is a dry run. The flag must be in the same command, not a later one.
+    [GeneratedRegex(@"\b(?:atlassian-sync|xray-import|confluence-publish)\b[^|;&]*\s--apply\b", I)]
+    private static partial Regex AtlassianWrite();
 }

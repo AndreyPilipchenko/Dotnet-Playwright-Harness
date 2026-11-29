@@ -104,6 +104,10 @@ internal sealed class AtlassianSettings
         return labelled.Count == 1 ? labelled[0].Key : matches.FirstOrDefault(e => e.Value.Label is null).Key;
     }
 
+    /// <summary>The Jira statuses the status map of a kind names, each once, in the vocabulary's order.</summary>
+    public IReadOnlyList<string> JiraStatuses(string kind) =>
+        [.. statuses[kind].Values.Select(s => s.Status).Distinct(StringComparer.OrdinalIgnoreCase)];
+
     /// <summary>The labels the status map of a kind uses (such as <c>wont-fix</c>), which a push adds or removes.</summary>
     public IReadOnlyList<string> StatusLabels(string kind) =>
         [.. statuses[kind].Values.Select(s => s.Label).OfType<string>().Distinct(StringComparer.Ordinal)];

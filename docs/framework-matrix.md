@@ -614,6 +614,21 @@ The spike ran PowerShell `Invoke-WebRequest` scripts in a scratch folder. Creden
     - an Xray `updateTestStep` edit was found by the Jira-side hash and pulled into the Steps table;
     - edits on both sides gave a conflict with both values, and `take local` pushed the record;
     - after each write, the next run found nothing to do.
+- **Phase 4c spike (2026-11-29, the same sandbox, tag `harness-spike-4b-20261129`; the page was trashed, then purged, then 404, also with `?status=trashed`):**
+  - **Xray `getProjectSettings(projectIdOrKey)`** returned 200 with:
+    - `testCoverageSettings.coverableIssueTypeIds`: Jira issue type ids, including Story `10004` and Bug `10012`;
+    - `testTypeSettings.testTypes`: `{id, name, kind}`, with Manual/Steps, Generic/Unstructured and Cucumber/Gherkin.
+    
+    The issue type ids come from `GET /rest/api/3/project/{key}/statuses` (`id` and `name` per type; Test is `10013`).
+  - **Confluence space by key:** `GET /wiki/api/v2/spaces?keys=<key>` gives `results[{id, key, homepageId}]`.
+  - **Confluence page by title:** `GET /wiki/api/v2/pages?space-id=<id>&title=<url-encoded title>` gives `results[{id, title, status, version.number}]`, which is empty (200) when no page has that title.
+  - **Create under a parent:** `POST /wiki/api/v2/pages` with `parentId` returned 200 with that `parentId`, and the page was then found by its title.
+  - **4c-1 commands, live:** the built `Harness.Tools.dll` was run in a scratch project with an `atlassian` section (`jql: summary ~ "harness-probe-4c"`) and one REQ and one TC record.
+    - `atlassian check`: 8 ok lines, exit 0.
+    - The `req` dry run listed `Create`, exit 0. The `tc` dry run blocked TC-001 because REQ-001 had no key yet, exit 1.
+    - `--apply` for `req`, then `tc`, created SCRUM-21 and SCRUM-22. Each dry run afterwards said `In sync: 1 record(s).`
+    - `hook pre-shell` asked (`atlassian-write`) for the `--apply` command and allowed the dry run.
+    - Both issues were deleted afterwards (404).
 - **Not measured:** the Confluence attachment size limit and the Xray evidence size limit (only a 17-byte file was sent), a real 429 and its `Retry-After`, company-managed Jira projects, Markdown → ADF on content beyond the subset above, and Windows PowerShell 5.1 (the Phase 4 client is C#).
 
 ## Probe test and scratch copy (verified 2026-11-08)
