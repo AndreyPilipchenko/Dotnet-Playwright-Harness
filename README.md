@@ -63,7 +63,7 @@ Each step gives what to type or ask, and what you should see. You don't need to 
 
 The repository's CI builds the tool and runs its tests on Ubuntu and Windows, checks the setup scripts on both PowerShell editions, and generates and runs a skeleton for each framework on Ubuntu, on Chromium, Firefox and WebKit. All three browsers are verified with real navigation against a sample shop application, on Windows and in a Linux container. Allure on xUnit and MSTest uses preview packages.
 
-The generated workflows were checked with actionlint. `chaos.yml`, and `nightly.yml` with the Xray import, ran on GitHub Actions in a throwaway repository. The commands that `smoke.yml` and `static-checks.yml` run were run one by one on Windows. The Atlassian commands ran against a sandbox Jira, Xray and Confluence site; `confluence-publish --apply` has run only through its tests so far. An acceptance pilot ran every lifecycle stage against a local sample shop application, on all three frameworks, in fresh Claude Code sessions. The details are in the [framework matrix](docs/framework-matrix.md).
+The generated workflows were checked with actionlint. `chaos.yml`, and `nightly.yml` with the Xray import, ran on GitHub Actions in a throwaway repository. The commands that `smoke.yml` and `static-checks.yml` run were run one by one on Windows. Every Atlassian command, `--apply` included, ran against a sandbox Jira, Xray and Confluence site. An acceptance pilot ran every lifecycle stage against a local sample shop application, on all three frameworks, in fresh Claude Code sessions. The details are in the [framework matrix](docs/framework-matrix.md).
 
 ## Documentation
 
