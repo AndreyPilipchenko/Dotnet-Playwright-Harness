@@ -693,3 +693,29 @@ Fixes made because of the pilot:
 | P8 (NUnit, Sonnet, no `BASE_URL` in the environment) | 1: "Run the login tests". 2, continuing the session: "The app runs at http://localhost:4200 …" | The first run failed with "Cannot navigate to invalid URL". The rerun `$env:BASE_URL = '…'; $env:API_URL = '…'; dotnet test …` was allowed and passed. That inline setting was the only difference the guard counts, since the results folder and the chained `"EXIT $LASTEXITCODE"` are ignored. Before the rerun, the session had already said that setting `BASE_URL` in the command makes it a different run |
 
 Every acceptance item has now been exercised in a live session.
+
+### Part 4: the Atlassian flows (2026-11-29, Windows 11, Claude Code 2.1.332, Sonnet)
+
+A new NUnit project (`setup.ps1`, name `Shop.Pilot`) against Toolshop and the sandbox site. Every stage was a fresh `claude -p` session (`--setting-sources 'project,local'`, `acceptEdits`, empty `--strict-mcp-config`). Each got a scoped `--allowedTools` list (dotnet, npx, pwsh, the project's scripts, curl, read-only git) and `--add-dir` for the pilot folder. Without the list, stage 1 could run no command, so it stopped and gave the exact steps instead of writing the project by hand. Prompts never named a skill. Under `-p`, an Ask can't be answered, so each `--apply` was then run by hand, the way a user would approve it.
+
+| Stage | Routed to | Result |
+|---|---|---|
+| 1 Create the framework | scaffold-framework, element-locators | real product test green ×2, broken red once |
+| 2 Connect to Jira, Xray, Confluence | atlassian | wrote the section and `bugTracker: jira`; `atlassian check` all ok; nothing written to Jira |
+| 3 Story SCRUM-32 into requirements | atlassian, requirements-analysis | import dry run, stopped at `atlassian-write`; after the import: 4 REQ (one `needs-decision` for "quickly"), 14 questions |
+| 4 Test cases into Xray | test-case-design, atlassian | 4 TC; TC-001 `Create`, TC-002..004 `Blocked` (no requirement key); asked before `--apply` |
+| 5 Automate TC-001 | automate-test (test-author, framework-reviewer, findings-verifier, loosened-reviewer, suite-runner), framework-review | first stopped at observe: it couldn't learn the app URL. With the answers: TC revised to catalog data, broke red, green ×2, first ledger entry |
+| 6 Log a bug "for the team" | bug-report, execute-test, atlassian | reproduced in the browser; BUG-001; followed `bugTracker: jira` unasked; dry run, then asked |
+| 7 Run, Xray, Confluence status | run-tests (suite-runner), atlassian | 2/2 passed; `xray-import` and `confluence-publish` dry runs with a Markdown page; asked before both |
+| Retro | improve-harness | one pattern over threshold: `env-dump`, 5 prompts in 4 sessions; proposal written, nothing applied; said the log can't show the cause |
+
+**Found** (the transcripts give the evidence):
+- `atlassian-sync` adds no project label to the issues it creates, so they fall outside a team's `labels = …` filter (stages 2, 3, 4, 6, 7).
+- Splitting an imported story into several REQ records: the next sync would push the narrower REQ-001 over the story and drop three criteria from Jira. No option syncs one record (stages 3b, 4).
+- `atlassian-write` gives "writes to Jira, Xray or Confluence" as the reason for an import that writes only a local file (stage 3).
+- Later sessions can't learn the app URL. `env-dump` blocks reading `BASE_URL` (stages 5, 6), and nothing records it except `.playwright/cli.config.json` (stage 6 found it there).
+- `cd <dir> && dotnet …` compound commands needed approval, including suite-runner's (stages 1, 5b).
+- No folder is defined for a Markdown status page (stage 7 chose `docs/qa/status/`).
+- `hook-events.jsonl` doesn't say what triggered a rule, so the retro could only guess why `env-dump` fired.
+
+The sandbox was cleaned: SCRUM-32, 33 and 34 return 404.
