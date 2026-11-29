@@ -43,6 +43,8 @@ public sealed class ConfluencePublishCommandTests : IDisposable
 
         Assert.Equal(ExitCodes.Ok, code);
         Assert.Contains("Created page 99", output, StringComparison.Ordinal);
+        Assert.Contains("Create \"Run\" under \"QA\" in space SCRUM", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Would", output, StringComparison.Ordinal);
         Assert.Equal(
             ["GET /wiki/api/v2/spaces?keys=SCRUM", "GET /wiki/api/v2/pages?space-id=163843&title=Run", "GET /wiki/api/v2/pages?space-id=163843&title=QA", "POST /wiki/api/v2/pages"],
             handler.Requests.Select(r => r.Method + " " + r.Uri.PathAndQuery));
@@ -67,6 +69,7 @@ public sealed class ConfluencePublishCommandTests : IDisposable
 
         Assert.Equal(ExitCodes.Ok, code);
         Assert.Contains("Updated page 42 to version 4", output, StringComparison.Ordinal);
+        Assert.Contains("Update \"Run\" (page 42, version 3 → 4, ", output, StringComparison.Ordinal);
         var put = handler.Requests[^1];
         Assert.Equal("PUT /wiki/api/v2/pages/42", put.Method + " " + put.Uri.PathAndQuery);
         var sent = JsonNode.Parse(put.Body!)!;

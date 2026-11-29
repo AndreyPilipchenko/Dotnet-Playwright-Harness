@@ -72,10 +72,11 @@ internal static class ConfluencePublishCommand
             }
 
             var version = (int?)page?["version"]?["number"] ?? 0;
+            var apply = options.ContainsKey("--apply");
             stdout.WriteLine(page is null
-                ? $"Would create \"{title}\" under \"{settings.ConfluenceParentPage}\" in space {settings.ConfluenceSpace} ({body.Length} characters)"
-                : $"Would update \"{title}\" (page {(string?)page["id"]}, version {version} → {version + 1}, {body.Length} characters)");
-            if (!options.ContainsKey("--apply"))
+                ? $"{(apply ? "Create" : "Would create")} \"{title}\" under \"{settings.ConfluenceParentPage}\" in space {settings.ConfluenceSpace} ({body.Length} characters)"
+                : $"{(apply ? "Update" : "Would update")} \"{title}\" (page {(string?)page["id"]}, version {version} → {version + 1}, {body.Length} characters)");
+            if (!apply)
             {
                 stdout.WriteLine("Dry run: rerun with --apply to publish it.");
                 return ExitCodes.Ok;
