@@ -642,6 +642,26 @@ The spike ran PowerShell `Invoke-WebRequest` scripts in a scratch folder. Creden
     - SCRUM-26 to SCRUM-31 were deleted, and the page was trashed and purged, all checked with 404.
 - **Not measured:** the Confluence attachment size limit, the Xray evidence size limit above 40 MB, a real 429 and its `Retry-After`, company-managed Jira projects, Markdown → ADF on content beyond the subset above, and Windows PowerShell 5.1 (the Phase 4 client is C#).
 
+## Skill listing and routing (measured 2026-11-29, Windows 11, Claude Code 2.1.332)
+
+Measured to decide whether the 34 skill descriptions must be shortened or merged. The answer is no, not now.
+
+- **What the docs say** ([skills](https://code.claude.com/docs/en/skills.md), [settings](https://code.claude.com/docs/en/settings-reference.md), [subagents](https://code.claude.com/docs/en/sub-agents.md)). This is documented, not spiked:
+  - Only each skill's name and description are loaded until the skill is used.
+  - The listing's budget is `skillListingBudgetFraction`, by default 0.01 of the context window.
+  - Each description, with `when_to_use`, is cut at `skillListingMaxDescChars` (default 1,536).
+  - Over budget, every name stays, but the descriptions of the least-used skills are dropped. The only notice is in the `--debug` log.
+  - Subagent descriptions are never dropped. Claude Code warns above 15,000 tokens.
+- **Size:** the 34 descriptions are 262–470 characters each (about 11.6k in total), and the 9 agent descriptions about 3.3k.
+  - `/context` in a project with the harness, on Sonnet, Opus and Haiku 5.5 (each with a 1M window): Skills 6.5k tokens (this includes Claude Code's bundled skills; ours are about 4k, at ~90–150 tokens each) and Custom agents 1.2k.
+  - The budget is about 10k tokens, so nothing is dropped. A `--debug` session logged "Loaded 34 unique skills" and no budget warning.
+  - On a 200k-window model the budget would be about 2k tokens, and most descriptions would be dropped. A team on such a model should raise `skillListingBudgetFraction`.
+- **Routing:** 22 prompts, one fresh read-only Sonnet session each (`claude -p --max-turns 6`, only Read/Grep/Glob/Skill allowed, the pilot project with the current skills). The prompts covered the groups that look alike: action-/validation-methods, test-classes/-methods/-framework, run-tests/execute-test/maintain-test, utility-/extension-classes, plan-tracker/coverage-audit.
+  - 22 of 22 reached the right skill.
+  - Two first looked wrong but were right. "Run TC-002" loaded execute-test, and TC-002 has `automation: planned`, so there is no test to run. "Add a price check" loaded only pom-architecture, because the check already existed.
+  - Most prompts went straight to the specialist without pom-architecture. 3 loaded a second skill: element-locators after action-methods, run-impl-loop after page-classes, utility-classes after pom-architecture. 19 cases cost $2.02 (all 22 about $2.2).
+- **Decision:** no shortening or merging. Revisit if the skill count grows, or if a 200k model becomes the target.
+
 ## Probe test and scratch copy (verified 2026-11-08)
 
 Used by automate-test when playwright-cli isn't available. On an NUnit project scaffolded from the templates, with `BASE_URL=https://demo.playwright.dev`:
