@@ -28,7 +28,7 @@ asks before every `--apply` run (rule `atlassian-write`), because other people s
 
    ```json
    "atlassian": {
-     "jira": { "project": "SCRUM", "issueTypes": { "req": "Story", "bug": "Bug", "tc": "Test" }, "jql": "labels = qa" },
+     "jira": { "project": "SCRUM", "issueTypes": { "req": "Story", "bug": "Bug", "tc": "Test" }, "jql": "labels = qa", "labels": ["qa"] },
      "status": {
        "req": { "accepted": "Done", "proposed": "To Do", "needs-decision": "In Review" },
        "bug": { "open": "To Do", "fixed": "Done", "wont-fix": { "status": "Done", "label": "wont-fix" } }
@@ -41,7 +41,8 @@ asks before every `--apply` run (rule `atlassian-write`), because other people s
 
    Every record value needs a Jira value. An entry `{status, label}` is for a workflow with no
    status of its own, such as `wont-fix`. `jql` is optional and limits which issues are listed as
-   "In Jira only".
+   "In Jira only". `labels` is optional and goes on every issue a sync creates. When `jql` filters
+   on a label, put that label in `labels` too, or the new issues fall outside the filter.
 3. **`atlassian check`**: each line is `ok` or `FAIL`. Exit 0 means ready, 1 means a check failed,
    2 means nothing could be checked. A FAIL line names the setting or the hand-made step: a missing
    issue type or status (Jira project settings), a type Xray can't cover (Xray settings, Test
@@ -63,11 +64,17 @@ Sync `req` before `tc`, because a TC's Xray coverage needs its requirements' key
    Then `--take <ID>=local` or `--take <ID>=jira`.
 4. **In Jira only**: add `--import <KEY>` only for the issues the user names. A new record gets
    the next id.
-5. **Deleted in Jira**: the record is kept. Ask whether to delete it, or to remove its `jira:`
+5. **Only some records**: `--only <ID>` (repeatable) keeps just those records in the plan, plus any
+   `--import`. Use it when the user wants one change in Jira and the plan has others.
+6. **Deleted in Jira**: the record is kept. Ask whether to delete it, or to remove its `jira:`
    line so the issue is created again.
 
 The tool writes `jira:`, `synced-hash:` and `jira-hash:`. Never edit them by hand.
 A TC's `## Steps` table is the Xray manual steps, and its `requirements:` are the coverage links.
+**A split story:** when an imported record becomes several REQ records, the next sync would push
+the narrower first record over the whole story. Before any `--apply`, ask the user how Jira should
+look: one story per record (push and create), or the story left as it is (`--only` the new records,
+or no req sync).
 **Never synced:** deletions, comments, attachments, and fields outside the records.
 
 ## 3. Import results into Xray

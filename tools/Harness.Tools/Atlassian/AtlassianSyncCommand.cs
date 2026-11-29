@@ -17,6 +17,7 @@ internal static class AtlassianSyncCommand
                                  --apply                           (write the plan)
                                  --take <ID>=local|jira            (settle a conflict; repeatable)
                                  --import <KEY>                    (make a record of an issue in Jira only; repeatable)
+                                 --only <ID>                       (sync only this record, plus any --import; repeatable)
         """;
 
     private static readonly Dictionary<string, string> Folders = new(StringComparer.Ordinal)
@@ -34,14 +35,14 @@ internal static class AtlassianSyncCommand
 
     internal static int Run(string[] args, TextWriter stdout, TextWriter stderr, Func<string, string?> env, HttpMessageHandler handler)
     {
-        if (!ReportOptions.TryParse(args, ["--kind", "--root", "--take", "--import"], ["--apply"], out var options, out var error))
+        if (!ReportOptions.TryParse(args, ["--kind", "--root", "--take", "--import", "--only"], ["--apply"], out var options, out var error))
         {
             stderr.WriteLine(error);
             return ExitCodes.Usage;
         }
 
         var kind = options.Single("--kind");
-        if (kind is null || !Folders.ContainsKey(kind))
+        if (kind is null || !Folders.TryGetValue(kind, out var folder))
         {
             stderr.WriteLine("atlassian-sync needs --kind req, bug or tc.");
             return ExitCodes.Usage;
@@ -71,11 +72,18 @@ internal static class AtlassianSyncCommand
 
             if (records.All(r => r.Id != parts[0]))
             {
-                stderr.WriteLine($"--take {parts[0]}: there is no such record in docs/qa/{Folders[kind]}.");
+                stderr.WriteLine($"--take {parts[0]}: there is no such record in docs/qa/{folder}.");
                 return ExitCodes.Usage;
             }
 
             take[parts[0]] = parts[1];
+        }
+
+        var only = (options.GetValueOrDefault("--only") ?? []).ToHashSet(StringComparer.Ordinal);
+        if (only.FirstOrDefault(id => records.All(r => r.Id != id)) is { } missing)
+        {
+            stderr.WriteLine($"--only {missing}: there is no such record in docs/qa/{folder}.");
+            return ExitCodes.Usage;
         }
 
         var import = (options.GetValueOrDefault("--import") ?? []).ToHashSet(StringComparer.Ordinal);
@@ -88,6 +96,10 @@ internal static class AtlassianSyncCommand
             using var client = new AtlassianClient(AtlassianCredentials.From(env), handler);
             var (items, deleted) = new JiraReader(client, settings).ReadAsync(kind, records.Select(r => r.Field("jira")).OfType<string>()).GetAwaiter().GetResult();
             var plan = SyncPlanner.Plan(kind, settings, records, items, deleted, requirementKeys, take, import);
+            if (only.Count > 0)
+            {
+                plan = [.. plan.Where(a => a.Kind == SyncActionKind.Import || (a.Id is not null && only.Contains(a.Id)))];
+            }
             Print(plan, stdout);
 
             var changes = plan.Count(a => a.Kind is SyncActionKind.Create or SyncActionKind.Push or SyncActionKind.Pull or SyncActionKind.Import);

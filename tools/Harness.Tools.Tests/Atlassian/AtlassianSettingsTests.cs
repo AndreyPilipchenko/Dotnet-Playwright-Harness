@@ -46,6 +46,29 @@ public class AtlassianSettingsTests
     }
 
     [Fact]
+    public void Labels_AreOptional_AndRead()
+    {
+        Assert.Empty(Parse(Sample).Labels);
+        var json = Sample.Replace("\"project\": \"SCRUM\",", "\"project\": \"SCRUM\", \"labels\": [\"team-a\", \"web\"],", StringComparison.Ordinal);
+
+        Assert.Equal(["team-a", "web"], Parse(json).Labels);
+    }
+
+    [Theory]
+    [InlineData("\"team-a\"")]
+    [InlineData("[\"\"]")]
+    [InlineData("[\"two words\"]")]
+    [InlineData("[1]")]
+    public void Labels_NotAListOfLabels_Fail(string value)
+    {
+        var json = Sample.Replace("\"project\": \"SCRUM\",", $"\"project\": \"SCRUM\", \"labels\": {value},", StringComparison.Ordinal);
+
+        var ex = Assert.Throws<AtlassianException>(() => Parse(json));
+
+        Assert.Equal("atlassian.jira.labels must be a list of labels without spaces", ex.Message);
+    }
+
+    [Fact]
     public void Load_ReadsTheSectionFromProjectJson()
     {
         using var root = new TempDir();
