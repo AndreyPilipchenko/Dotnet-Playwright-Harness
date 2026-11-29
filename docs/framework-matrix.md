@@ -12,7 +12,7 @@ Each spike ran two tests against `Page.SetContentAsync`, one passing and one fai
 Not verified yet:
 
 - SDK 8 and 9
-- parallel execution at scale
+- parallel execution beyond the 27-test spike in "Parallel runs" below
 
 Firefox and WebKit, and the skeleton on Linux, were verified later. See "Firefox and WebKit" below and "GitHub Actions".
 
@@ -432,7 +432,7 @@ Latest releases, read with `gh` from each repository. The templates pin the majo
 - Every shell command in the rendered workflows passed on Windows for all three frameworks, in a project made with `setup.ps1`, `scaffold` and `scaffold-ci`.
 - This repository's own workflow passed on GitHub Actions (run 42502518073): tool build, tests and `validate-skills` on `ubuntu-latest` and `windows-latest`, `Test-Setup` on both PowerShell editions, and each framework's skeleton scaffolded, built and run on `ubuntu-latest`. So Linux and `install --with-deps chromium` are verified for the skeleton.
 - `concurrency` with `group: ${{ github.workflow }}-${{ github.ref }}` and `cancel-in-progress: true` (2026-11-22): this repository's CI has used it since #35, and the PR and `main` runs of #35 and #36 all passed with it. `static-checks.yml` uses the same block. Nightly and smoke keep `cancel-in-progress: false`, so a test run is never cut short.
-- **Browser cache, decided against (2026-11-22):** measured in the `main` run of #36 on `ubuntu-latest`. The install step took 16–53 s. In a WebKit job, 46 s of that was apt (`--with-deps`) and 3 s the browser download; in a Chromium job, about 8 s apt and 9 s download. A cache of `~/.cache/ms-playwright` skips only the download, and restoring it costs seconds of its own, so it would save under 5 s a job. Revisit if downloads grow or runners lose their fast CDN path.
+- **Browser cache, decided against (2026-11-22):** measured in the `main` run of #36 on `ubuntu-latest`. The install step took 16–53 s. In a WebKit job, 46 s of that was apt (`--with-deps`) and 3 s the browser download; in a Chromium job, about 8 s apt and 9 s download. A cache of `~/.cache/ms-playwright` skips only the download, so it would save at most those 3–9 s a job, minus the time to restore it. That restore time was not measured (no cache was tried); it is an estimate of a few seconds. Revisit if downloads grow or runners lose their fast CDN path.
 - **Not verified:** the workflows that `scaffold-ci` generates on GitHub Actions (including an empty `BASE_URL` on Linux and the baseline cache), and `actionlint`. All 16 YAML files parse. Firefox and WebKit: see the next section.
 
 ## Firefox and WebKit (spike 2026-11-21, Microsoft.Playwright 1.64.1)
@@ -460,6 +460,21 @@ Each framework's skeleton was scaffolded, built with 0 warnings, and its greetin
   - The `scaffold-ci` nightly loop builds one `--run regression-<browser>=artifacts/results-regression-<browser>` per chosen browser. A browser with no results folder is still passed, and the dashboard lists it under "No results from" (an existing behaviour of `dashboard`; it fails only when every run is empty).
 - **On the runner:** the repository's CI skeleton matrix passed on `ubuntu-latest` in run 44879879401 (2026-11-21, commit 48be1eb). That covers all 9 jobs, framework × browser, each scaffolded, built, installed with `--with-deps` and run.
 - **Not verified:** real navigation on Firefox and WebKit (the greeting test sets content), Windows `--with-deps`, macOS, and branded channels.
+
+## Parallel runs (spike 2026-11-22, Windows 11, Chromium, Microsoft.Playwright 1.64.1)
+
+Each framework's skeleton plus six generated classes: 27 tests, of which 8 fail on purpose (one per class, and two data rows `"a b"` and `"a_b"` that read alike once sanitized). Each test waits about 700 ms for page content and logs a `console.error`, so tests overlap and every failure leaves a trace and browser diagnostics. Three runs per framework, with `TRACE_DIR` set, using the template defaults for parallelism.
+
+| | NUnit | xUnit v3 | MSTest v4 |
+|---|---|---|---|
+| Outcomes | 19 passed, 8 failed, every run | same | same |
+| Speed-up (sum of test times ÷ wall time) | about 4× | about 4× | about 15× (method level) |
+| Browser diagnostics | each failed test shows only its own messages | same | same |
+| Name given to `TraceFiles.PathFor` | `TestContext.CurrentContext.Test.FullName` (has the row values) | `TestContext.Current.Test.TestDisplayName` (has them) | `TestContext.TestDisplayName`, e.g. `Rows ("a b")`. `TestName` is `Rows` for every row, and `TestData` holds the values |
+
+- **Found and fixed:** trace files were named by the sanitized test name alone. On every framework, the two look-alike rows shared one file, so one trace was lost. On MSTest, the base class passed `TestName`, so every failing row of a test shared one file, and with method-level parallelism two rows wrote it at once. One run logged `Trace … was NOT masked and could NOT be deleted (IOException)`.
+- `PathFor` now uses the readable name (cut to 100 characters) plus `-` and the first 8 hex digits of the SHA-256 of the full name. The MSTest base class passes `TestDisplayName`. After the fix: 8 traces for 8 failures, no masking or deletion problems, in all 9 runs.
+- Not covered: sign-in sessions (`Roles`) under parallel load, and suites far larger than 27 tests.
 
 ## Probe test and scratch copy (verified 2026-11-08)
 

@@ -33,7 +33,8 @@ choose another file.
 ## Traces of failed tests
 
 Set `TRACE_DIR` to a folder and each failed test leaves a Playwright trace there, named after the
-test. A passing test leaves nothing. It is off by default, because recording costs time on every test.
+test (shortened) plus an 8-character fingerprint of its full name, so every data row gets a file of
+its own: `Acme.Shop.Tests.Ui.OrdersTests.ShowsNewOrderAsync__standard__-3f9a1c2e.zip`. A passing test leaves nothing. It is off by default, because recording costs time on every test.
 The base class `UiTest` does this through `TraceFiles` in `Utils`.
 
 ```powershell
