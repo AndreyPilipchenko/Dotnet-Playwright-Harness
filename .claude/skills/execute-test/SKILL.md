@@ -17,7 +17,8 @@ npx --yes @playwright/cli@0.1.23 --version     # must print 0.1.23
 If that fails, say: "execute-test is unavailable: playwright-cli 0.1.23 can't run here (it needs
 Node and npx)". Then stop. There is no fallback, because a probe test is code.
 
-Then limit the browser to the test environment once per project: copy
+The app's URL is the allowed origin in `.playwright/cli.config.json`. If that file is missing, ask the user; never read
+`BASE_URL` in a shell (the `env-dump` rule asks first). Then limit the browser to the test environment once per project: copy
 `../automate-test/assets/cli.config.json` to `.playwright/cli.config.json` with the app's origin.
 The commands, refs and safety rules are in [observe](../automate-test/references/observe.md).
 Follow them exactly:

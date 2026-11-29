@@ -54,6 +54,9 @@ For something to share, `dotnet .harness/tools/bin/Harness.Tools.dll tracker` wr
 as HTML under `TestResults/tracker/`. Add `--results TestResults/<label>` for each case's last result.
 See reporting.
 
+A status page in Markdown, for example one to publish to Confluence (atlassian), goes in
+`docs/qa/status/<topic>.md`. Traceability doesn't read that folder. Write only what the records and the TRX show.
+
 ## Boundaries
 
 - This skill reads; it changes no records. Fixing a finding goes to the skill named in the gap list.

@@ -50,7 +50,7 @@ internal static partial class ShellRules
         new("sql-delete", SqlDelete(), "DELETE FROM removes database rows"),
         new("gh-write", GhWrite(), "this gh command changes GitHub (runs, PRs, issues, releases, secrets or the repo)"),
         new("chaos-run", ChaosRun(), "chaos run injects a fault into a shared environment; --dry=activities checks it without one"),
-        new("atlassian-write", AtlassianWrite(), "writes to Jira, Xray or Confluence, which other people see; run it without --apply first to see the plan"),
+        new("atlassian-write", AtlassianWrite(), "writes to Jira, Xray or Confluence, which other people see, or writes records from Jira (an import); run it without --apply first to see the plan"),
     ];
 
     public static ShellDecision Evaluate(string command, Func<string?> currentBranch, bool allowCommitPush)
