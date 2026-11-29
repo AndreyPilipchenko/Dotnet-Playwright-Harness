@@ -476,6 +476,27 @@ Each framework's skeleton plus six generated classes: 27 tests, of which 8 fail 
 - `PathFor` now uses the readable name (cut to 100 characters) plus `-` and the first 8 hex digits of the SHA-256 of the full name. The MSTest base class passes `TestDisplayName`. After the fix: 8 traces for 8 failures, no masking or deletion problems, in all 9 runs.
 - Not covered: sign-in sessions (`Roles`) under parallel load, and suites far larger than 27 tests.
 
+## Chaos Toolkit (spike 2026-11-29, Windows 11, Docker Desktop 4.97 / Engine 29.9.2, NUnit skeleton, Chromium)
+
+Installed into a venv: `python -m venv`, then `pip install chaostoolkit==1.21.4 chaostoolkit-addons==0.12.0`. The local Python was **3.14.3**; 3.12 (the documented minimum) was not tried. Extensions: `chaostoolkit-toxiproxy==0.3.1`, `chaostoolkit-kubernetes==0.39.0`. Experiments were YAML files. The tests under the fault were in a `chaos` category, and the steady-state probe was a `process` probe with `tolerance: 0`, running `dotnet test --project <csproj> --filter TestCategory=chaos --report-trx --results-directory TestResults/chaos`. Runs used `chaos run --rollback-strategy always --journal-path TestResults/chaos/journal.json <file>`.
+
+| Target | Fault (method) | Undo (rollback) | Result |
+|---|---|---|---|
+| Docker | `process` provider: `docker stop <container>` (Toolshop API) | `docker start <container>` | before passed, after failed: deviated, exit 1, container up again |
+| Toxiproxy 2.12.0 (`ghcr.io/shopify/toxiproxy:2.12.0`) between the Toolshop API and MariaDB | `chaostoxi.toxic.actions.create_latency_toxic` (3000 ms), and `create_timeout_toxic` (`timeout: 0`) | `chaostoxi.toxic.actions.delete_toxic` | both deviated, exit 1; no toxics left afterwards |
+| Kubernetes: kind v0.33.0, node v1.37.0, nginx Deployment with 2 replicas behind a NodePort | `chaosk8s.pod.actions.terminate_pods` by `label_selector`, `grace_period: 0`, with `all: true`, then with `qty: 1` | `process`: `kubectl rollout status deployment/<name> --timeout=120s` | `all`: deviated, exit 1, both pods recreated. `qty: 1`: held, exit 0, one pod replaced |
+
+- **The exit code is not enough.** `chaos run` exits 1 only when the run deviated or its status isn't `completed` (`chaostoolkit/commands/run.py:385`). When the steady state already fails *before* the method, the method and the after check are skipped (correct: no fault goes into a sick environment), but the journal says `status: completed`, `deviated: false`, and the exit code is **0**. Seen twice: with the container stopped beforehand, and with a test project that didn't build. A run counts as valid only when the journal's `steady_states.before.steady_state_met` is `true`.
+- **Windows needs `PYTHONUTF8=1`.** Without it, logging the probe output (the Toolshop page holds an emoji) raised `UnicodeEncodeError` in the cp1252 console, and `journal.json` was cut short and could not be parsed. With it: no errors, and the journal parsed.
+- **`--dry` takes a value.** `--dry=actions` skips the method and rollbacks but still runs the probes, so it still runs the tests. `--dry=activities` skips everything. `chaos validate <file>` checks syntax and exits 0 or 1. An experiment needs a `description`.
+- **One TRX file per run, not per phase.** The before and after phases run the same probe, so the second `--report-trx` overwrote the first in `TestResults/chaos/`. The journal keeps both phases' exit code and stdout (`steady_states.before|after.probes[0].output`). The TRX left behind is from the last phase that ran.
+- Traces of the failing tests landed under `TRACE_DIR` as usual, one zip per failed test.
+- `chaostoolkit.log` is written to the working folder (33 KB for one run: it holds the probe stdout).
+- Values came from `configuration` entries of `type: env` (container name, proxy name, Toxiproxy host and port, label selector, deployment, test project). The Toxiproxy extension reads `toxiproxy_host` and `toxiproxy_port` (or `toxiproxy_url`) from `configuration`. `chaosk8s` used the current kubectl context.
+- Toxiproxy's API refuses requests whose User-Agent looks like a browser (`User agent not allowed`). Python's `requests` is not refused.
+- Toxiproxy only works when the application is configured to reach its dependency through the proxy. In the spike, the API's `DB_HOST` was set to the proxy through a compose override, and it was reverted afterwards.
+- **Not verified:** cloud targets (`chaostoolkit-aws` 0.35.1, `chaostoolkit-azure` 0.17.0, `chaostoolkit-google-cloud-platform` 0.37.0; there is no sandbox account), Python 3.12, Linux and GitHub Actions, xUnit and MSTest filters under a probe, and `chaos skills install`.
+
 ## Probe test and scratch copy (verified 2026-11-08)
 
 Used by automate-test when playwright-cli isn't available. On an NUnit project scaffolded from the templates, with `BASE_URL=https://demo.playwright.dev`:
