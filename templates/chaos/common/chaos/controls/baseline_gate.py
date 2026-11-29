@@ -6,9 +6,11 @@ as a pass. This control marks such a run "failed", so chaos run exits 1.
 Every experiment declares it under controls. Chaos Toolkit only warns when it cannot import a
 control, so put this folder on PYTHONPATH and check with python -c "import baseline_gate" first.
 """
+import logging
 from typing import Any
 
-from logzero import logger
+# Chaos Toolkit's own logger, from the standard library: not every target installs logzero.
+logger = logging.getLogger("chaostoolkit")
 
 
 def after_experiment_control(context: Any, state: dict, **kwargs: Any) -> None:
