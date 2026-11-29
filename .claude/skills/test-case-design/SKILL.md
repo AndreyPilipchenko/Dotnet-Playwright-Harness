@@ -43,6 +43,8 @@ When a test automates a case (the automate-test work, through pom-architecture):
 - The case's `automation` becomes `automated` in the same change.
 - One case may be automated by several tests (data rows count as one test). One test may automate several cases; give it one `tc:` category per case.
 
+**Xray (optional):** in a project with the `atlassian` section, `atlassian-sync --kind tc` makes each case an Xray Test, after `--kind req`. The `## Steps` table becomes its manual steps, and `requirements:` its coverage. `xray-import` then reports runs through the `tc:` categories (atlassian).
+
 ## 5. Check
 
 Run `dotnet .harness/tools/bin/Harness.Tools.dll traceability`. It must report no failures:
@@ -58,6 +60,7 @@ Run `dotnet .harness/tools/bin/Harness.Tools.dll traceability`. It must report n
 ## Boundaries
 
 - Requirements and their questions → requirements-analysis
+- Syncing cases with Xray, and results into Xray → atlassian
 - Which cases to run for a release, and the exit criteria → test-planning
 - Writing the test code → pom-architecture, then test-classes and test-methods
 - A case that fails because the product is wrong → bug-report

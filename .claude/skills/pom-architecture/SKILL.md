@@ -77,6 +77,7 @@ always goes through the `suite-runner` agent.
 | TRX, summaries, the results page, traces, Allure, checking reports for secrets | reporting |
 | GitHub Actions workflows, CI secrets, reading a CI run from its artifacts | ci-pipeline |
 | Optional chaos tests: Chaos Toolkit experiments that break a test environment (a stopped container, a killed pod, a slow dependency) while the `chaos` tests run | chaos-testing |
+| Jira, Xray or Confluence: syncing REQ, BUG and TC records, importing results into Xray, publishing a test plan to Confluence | atlassian |
 
 ### Review and loop
 

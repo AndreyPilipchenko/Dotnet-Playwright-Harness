@@ -6,7 +6,7 @@ This repo is a Claude Code harness for building Playwright + C#/.NET test framew
 
 - `tools/Harness.Tools/`: C# console app (net10.0): hooks, `scaffold`, `scaffold-ci`, `scaffold-chaos`, `check-conventions`, `validate-skills`, `install`, and the reports. It is self-contained (`tools/Directory.*.props`), because its source is copied into consumer projects under `.harness/tools/`.
 - `tools/Harness.Tools.Tests/`: xUnit v3 tests. They use the real `templates/` folder.
-- `templates/`: rendered by `scaffold` in three layers: `build/` (repo root files), `framework/` (the framework-neutral `src/<Name>.Framework`), then `nunit/`, `xunit/` or `mstest/`. Placeholders are `__Name__` in paths, a `dot.` prefix for dotfiles, and `{{Name}}`, `{{TargetFramework}}`, `{{Framework}}` in contents. Unknown placeholders fail the scaffold. `ci/` is a separate layer, rendered only by `scaffold-ci`, and `chaos/` (`common/` plus one folder per target) only by `scaffold-chaos`.
+- `templates/`: rendered by `scaffold` in three layers: `build/` (repo root files), `framework/` (the framework-neutral `src/<Name>.Framework`), then `nunit/`, `xunit/` or `mstest/`. Placeholders are `__Name__` in paths, a `dot.` prefix for dotfiles, and `{{Name}}`, `{{TargetFramework}}`, `{{Framework}}` in contents. Unknown placeholders fail the scaffold. `ci/` is a separate layer, rendered only by `scaffold-ci` (and `ci-xray/` only by `scaffold-ci --xray`), and `chaos/` (`common/` plus one folder per target) only by `scaffold-chaos`.
 - `.claude/skills/` and `.claude/agents/`: the payload that setup copies into a project. `SkillRoutingTests` and `AgentDefinitionTests` check the frontmatter, and check that every skill is routed from pom-architecture and every agent is named by a skill.
 - `templates/settings.harness.json`: the hook and deny block that `install` merges into a project's `.claude/settings.json`. It is not a scaffold layer. Neither is `templates/CLAUDE.harness.md`, the standing instructions that `install` makes a project's root `CLAUDE.md` import with one `@` line.
 - `scripts/`: `setup.ps1` and `update.ps1` copy the payload into a project (tracked by `.harness/manifest.json`, so local changes are never overwritten), build the tool and run `install`. `scripts/tests/Test-Setup.ps1` checks both scripts end to end.
@@ -28,7 +28,7 @@ pwsh -NoProfile -NonInteractive -File scripts/tests/Test-Setup.ps1
 
 End-to-end check of the templates: scaffold into a scratch folder (never into this repo), build, install Chromium with `bin/<cfg>/<tfm>/playwright.ps1 install chromium`, then run `dotnet test --project tests/<Name>.Tests/<Name>.Tests.csproj --report-trx`.
 
-After a change to `templates/ci/` or `templates/chaos/`, render them in a scratch git repository and run actionlint there (the pinned command is in `docs/external-tools.md`).
+After a change to `templates/ci/`, `templates/ci-xray/` or `templates/chaos/`, render them in a scratch git repository and run actionlint there (the pinned command is in `docs/external-tools.md`).
 
 ## Rules
 

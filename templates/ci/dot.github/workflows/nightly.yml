@@ -64,6 +64,9 @@ jobs:
     needs: regression
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # to download this run's artifacts
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -72,13 +75,12 @@ jobs:
         with:
           browser: none
 
-      # Each browser's results land in their own folder, artifacts/results-regression-<browser>.
+      # Each browser's results land in their own folder, artifacts/results-regression-<browser>, also when
+      # only one browser uploaded any (the download action unpacks a lone artifact into artifacts/ itself).
       - name: Download the results
-        uses: actions/download-artifact@v8
-        with:
-          pattern: results-regression-*
-          path: artifacts
-          merge-multiple: false
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -p 'results-regression-*' -D artifacts
 
       # One dashboard run per chosen browser, side by side. A browser whose job uploaded nothing is
       # still listed, as "No results from". The tracker reads them all: a case that failed on any

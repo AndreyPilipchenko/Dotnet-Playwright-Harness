@@ -155,6 +155,22 @@ internal static partial class Scaffolder
     }
 
     /// <summary>
+    /// Renders the optional Xray import workflow into a project that already has the CI workflows: it starts
+    /// when the nightly workflow completes and reads that run's results artifacts.
+    /// </summary>
+    public static IReadOnlyList<string> RunCiXray(ScaffoldOptions options)
+    {
+        Validate(options.Framework, options.Name, options.TargetFramework);
+        if (!File.Exists(Path.Combine(options.OutputDirectory, ".github", "workflows", "nightly.yml")))
+        {
+            throw new ScaffoldException("xray.yml imports the nightly run's results, so it needs .github/workflows/nightly.yml. Run scaffold-ci first.");
+        }
+
+        var tokens = new Dictionary<string, string>(StringComparer.Ordinal) { ["Name"] = options.Name };
+        return Write(Render(options.TemplatesDirectory, ["ci-xray"], tokens), options.OutputDirectory);
+    }
+
+    /// <summary>
     /// Renders the optional chaos layer: the shared files, plus one layer per chosen target. Separate
     /// from the skeleton and from CI: an experiment breaks an environment on purpose.
     /// </summary>

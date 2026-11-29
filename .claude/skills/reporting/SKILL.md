@@ -98,3 +98,4 @@ follow the approval steps in csharp-standards first. From `docs/framework-matrix
 
 - Test output goes through the `suite-runner` agent. Read summaries and TRX, not raw logs.
 - This skill reports. Diagnosing a failure is maintain-test, and coverage questions are plan-tracker.
+- Results into Xray (`xray-import`) and Markdown into Confluence (`confluence-publish`) → atlassian. Both run `secret-scan`'s checks before they send anything.

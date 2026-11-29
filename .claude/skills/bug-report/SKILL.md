@@ -1,6 +1,6 @@
 ---
 name: bug-report
-description: Use when a test fails because the product is wrong, when asked to report, file, log or write up a bug or defect, when a known defect is fixed or won't be fixed, or when linking a failing test to its bug with a bug category - BUG records under docs/qa/bug-reports/ and an optional GitHub issue.
+description: Use when a test fails because the product is wrong, when asked to report, file, log or write up a bug or defect, when a known defect is fixed or won't be fixed, or when linking a failing test to its bug with a bug category - BUG records under docs/qa/bug-reports/ and an optional GitHub issue or Jira Bug.
 ---
 
 # Bug report
@@ -31,12 +31,20 @@ Before writing a report, be sure the product is wrong, not the test:
 - Add `bug:BUG-<n>` next to its normal category: `[Category("bug:BUG-17")]` (NUnit), `[TestCategory(...)]` (MSTest) or `[Trait("Category", "bug:BUG-17")]` (xUnit).
 - Run `dotnet .harness/tools/bin/Harness.Tools.dll traceability`: `test-unknown-bug` and `bug-unknown-case` must not appear.
 
-## 4. Optional: a GitHub issue
+## 4. Optional: the tracker issue
 
-Only when the user asks. Write the body (the record's sections, without the front matter) to a
-temporary file, show the user the exact title and body, then run
-`gh issue create --title "<title>" --body-file <that file>`. The pre-shell hook asks before any
-`gh` write. Put the returned URL in `issue:`.
+Only when the user asks. The tracker is `bugTracker` in `.harness/project.json`: `github` (also when
+the key is absent), `jira` or `none`. It is chosen once per project. Never file to the other tracker
+when this one fails: report the failure.
+
+- **`github`:** write the body (the record's sections, without the front matter) to a temporary
+  file, show the user the exact title and body, then run
+  `gh issue create --title "<title>" --body-file <that file>`. The pre-shell hook asks before any
+  `gh` write. Put the returned URL in `issue:`.
+- **`jira`:** `atlassian-sync --kind bug` shows the Bug it would create. After the user's word,
+  `--apply` creates it and writes `jira:` into the record. Later syncs carry status and severity both
+  ways (atlassian).
+- **`none`:** the record is the report. Say so when asked for an issue.
 
 ## 5. Close it
 
@@ -47,4 +55,5 @@ temporary file, show the user the exact title and body, then run
 
 - Deciding whether a failure is the product or the test → maintain-test, which uses the `failure-investigator` agent
 - The test code → test-classes and test-methods
+- The Jira sync itself, its conflicts and setup → atlassian
 - Requirement or case changes after a won't-fix → requirements-analysis, test-case-design

@@ -13,6 +13,7 @@ Page observation uses `playwright-cli`, which has no fixed context cost and runs
 | Context7 | Optional, off by default | Best tested for the Playwright .NET API. Queries go to a third-party hosted service |
 | NuGet MCP | Rejected | 35,406 characters of schema, and a solver error when tried |
 | GitHub MCP | Rejected | `gh` covers it with no context cost |
+| Atlassian MCP | Rejected (not spiked) | Its writes would skip the dry run and the `atlassian-write` Ask rule, because hooks can't see MCP calls, and it would cost schema context in every session. `atlassian-sync`, `xray-import` and `confluence-publish` cover the same work (atlassian skill) |
 | Database MCP | Rejected | Risk of writes to real data. Tests use the `Dbs/` layer |
 | `executeautomation/mcp-playwright` | Rejected | A community duplicate with no recent updates |
 

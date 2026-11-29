@@ -1,0 +1,59 @@
+# Imports each nightly run into Xray, one Test Execution per browser, once "Nightly tests" has completed.
+# Needs the repository secrets ATLASSIAN_SITE, ATLASSIAN_EMAIL, ATLASSIAN_API_TOKEN, XRAY_CLIENT_ID and
+# XRAY_CLIENT_SECRET, the atlassian section in .harness/project.json, and the TC records' jira: keys committed
+# (atlassian-sync --kind tc). A test with no tc: category or no key is listed in the log and skipped.
+
+name: Xray import
+
+on:
+  workflow_run:
+    workflows: [Nightly tests]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read # to download the nightly run's artifacts
+
+concurrency:
+  group: xray-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    # A cancelled or skipped nightly run has no results to import; failed tests are still results.
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ATLASSIAN_SITE: ${{ secrets.ATLASSIAN_SITE }}
+      ATLASSIAN_EMAIL: ${{ secrets.ATLASSIAN_EMAIL }}
+      ATLASSIAN_API_TOKEN: ${{ secrets.ATLASSIAN_API_TOKEN }}
+      XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+      XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-harness
+        with:
+          browser: none
+
+      # One folder per browser, artifacts/results-regression-<browser>, however many there are.
+      - name: Download the nightly results
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NIGHTLY_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: gh run download "$NIGHTLY_RUN_ID" -R "$GITHUB_REPOSITORY" -p 'results-regression-*' -D artifacts
+
+      # Nothing is sent to Xray from results that hold a secret, the Atlassian ones included.
+      - name: Check the results for secrets
+        run: dotnet .harness/tools/bin/Harness.Tools.dll secret-scan --path artifacts --forbid-env ATLASSIAN_API_TOKEN,XRAY_CLIENT_SECRET
+
+      # The traces are not attached (no --evidence): open them from the nightly run's artifacts.
+      - name: Import into Xray
+        env:
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+        run: |
+          for dir in artifacts/results-regression-*; do
+            browser="${dir#artifacts/results-regression-}"
+            dotnet .harness/tools/bin/Harness.Tools.dll xray-import --results "$dir" --summary "Nightly #$RUN_NUMBER ($browser)" --apply
+          done
