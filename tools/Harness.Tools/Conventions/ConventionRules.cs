@@ -14,7 +14,7 @@ namespace Harness.Tools.Conventions;
 /// </summary>
 internal static partial class ConventionRules
 {
-    public static readonly IReadOnlyList<string> DefaultCategories = ["smoke", "regression"];
+    public static readonly IReadOnlyList<string> DefaultCategories = ["smoke", "regression", "chaos"];
 
     private static readonly Layer[] AnyLayer =
         [Layer.Tests, Layer.Setup, Layer.Pages, Layer.Apis, Layer.Dbs, Layer.Helpers, Layer.Utils, Layer.Config, Layer.Framework];

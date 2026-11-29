@@ -38,19 +38,31 @@ internal static partial class Scaffolder
     /// <summary>The browsers verified on every framework, on Windows and Linux (docs/framework-matrix.md).</summary>
     public static readonly IReadOnlyList<string> Browsers = ["chromium", "firefox", "webkit"];
 
-    /// <summary>Parses a comma-separated browser list: trimmed, lower-cased, order kept; at least one, no repeats.</summary>
-    public static IReadOnlyList<string> ParseBrowsers(string list)
+    /// <summary>The chaos targets verified by spike (docs/framework-matrix.md "Chaos Toolkit"), each with the extension it needs.</summary>
+    public static readonly IReadOnlyDictionary<string, string?> ChaosTargets = new Dictionary<string, string?>
     {
-        var allowed = string.Join(", ", Browsers);
+        ["docker"] = null,
+        ["kubernetes"] = "chaostoolkit-kubernetes==0.39.0",
+        ["toxiproxy"] = "chaostoolkit-toxiproxy==0.3.1",
+    };
+
+    public static IReadOnlyList<string> ParseBrowsers(string list) => ParseList(list, Browsers, "browser");
+
+    public static IReadOnlyList<string> ParseChaosTargets(string list) => ParseList(list, [.. ChaosTargets.Keys], "target");
+
+    /// <summary>Parses a comma-separated list: trimmed, lower-cased, order kept; at least one, no repeats.</summary>
+    private static List<string> ParseList(string list, IReadOnlyList<string> known, string noun)
+    {
+        var allowed = string.Join(", ", known);
         var names = list.Split(',').Select(b => b.Trim().ToLowerInvariant()).ToList();
         if (names.Any(n => n.Length == 0))
         {
-            throw new ScaffoldException($"'{list}' has an empty browser name. List one or more of: {allowed}, separated by commas.");
+            throw new ScaffoldException($"'{list}' has an empty {noun} name. List one or more of: {allowed}, separated by commas.");
         }
 
-        if (names.FirstOrDefault(n => !Browsers.Contains(n)) is { } unknown)
+        if (names.FirstOrDefault(n => !known.Contains(n)) is { } unknown)
         {
-            throw new ScaffoldException($"Unknown browser '{unknown}'. Use one or more of: {allowed}.");
+            throw new ScaffoldException($"Unknown {noun} '{unknown}'. Use one or more of: {allowed}.");
         }
 
         if (names.GroupBy(n => n).FirstOrDefault(g => g.Count() > 1) is { } repeated)
@@ -140,6 +152,35 @@ internal static partial class Scaffolder
         };
 
         return Write(Render(options.TemplatesDirectory, ["ci"], tokens), options.OutputDirectory);
+    }
+
+    /// <summary>
+    /// Renders the optional chaos layer: the shared files, plus one layer per chosen target. Separate
+    /// from the skeleton and from CI: an experiment breaks an environment on purpose.
+    /// </summary>
+    public static IReadOnlyList<string> RunChaos(ScaffoldOptions options, IReadOnlyList<string> targets)
+    {
+        var framework = Validate(options.Framework, options.Name, options.TargetFramework);
+        var xunit = framework == "xunit";
+        string[] layers = ["chaos/common", .. targets.Select(t => "chaos/" + t)];
+
+        var experiments = targets.SelectMany(t =>
+            Directory.GetFiles(Path.Combine(options.TemplatesDirectory, "chaos", t, "chaos", "experiments"), "*.yaml")
+                .Select(Path.GetFileNameWithoutExtension)
+                .Order(StringComparer.Ordinal));
+
+        var tokens = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Name"] = options.Name,
+            ["TargetFramework"] = options.TargetFramework,
+            ["Framework"] = framework,
+            ["FilterOption"] = xunit ? "--filter-trait" : "--filter",
+            ["ChaosFilter"] = xunit ? "Category=chaos" : "TestCategory=chaos",
+            ["Extensions"] = string.Join('\n', targets.Select(t => ChaosTargets[t]).OfType<string>()),
+            ["Experiments"] = string.Join(", ", experiments),
+        };
+
+        return Write(Render(options.TemplatesDirectory, layers, tokens), options.OutputDirectory);
     }
 
     private static IReadOnlyList<string> Write(SortedDictionary<string, string> plan, string outputDirectory)

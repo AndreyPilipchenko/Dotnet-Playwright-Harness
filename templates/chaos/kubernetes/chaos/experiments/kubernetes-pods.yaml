@@ -1,0 +1,47 @@
+version: 1.0.0
+title: The chaos tests pass while a pod of the application is killed
+description: >-
+  Kills one pod chosen by label in the current kubectl context, runs the tests in the chaos category,
+  then waits for the deployment to be whole again. Set CHAOS_LABEL_SELECTOR (for example app=web)
+  and CHAOS_DEPLOYMENT. To kill every matching pod, replace qty with all set to true.
+configuration:
+  label_selector:
+    type: env
+    key: CHAOS_LABEL_SELECTOR
+  deployment:
+    type: env
+    key: CHAOS_DEPLOYMENT
+steady-state-hypothesis:
+  title: The chaos tests pass
+  probes:
+    - type: probe
+      name: chaos-tests-pass
+      tolerance: 0
+      provider:
+        type: process
+        path: dotnet
+        arguments: ["test", "--project", "tests/{{Name}}.Tests/{{Name}}.Tests.csproj", "{{FilterOption}}", "{{ChaosFilter}}", "--report-trx", "--results-directory", "TestResults/chaos"]
+        timeout: 600
+method:
+  - type: action
+    name: kill-pod
+    provider:
+      type: python
+      module: chaosk8s.pod.actions
+      func: terminate_pods
+      arguments:
+        label_selector: ${label_selector}
+        qty: 1
+        grace_period: 0
+rollbacks:
+  - type: action
+    name: wait-for-rollout
+    provider:
+      type: process
+      path: kubectl
+      arguments: ["rollout", "status", "deployment/${deployment}", "--timeout=120s"]
+controls:
+  - name: baseline-gate
+    provider:
+      type: python
+      module: baseline_gate

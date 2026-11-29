@@ -73,3 +73,4 @@ really needed, have the `suite-runner` agent extract only the failing step.
 
 - Running, re-running or watching a workflow (`gh workflow run`, `gh run rerun`, `gh run watch`) only when the user asks. `hook pre-shell` asks before the first two.
 - Never weaken a check to make CI green: no skips, no `continue-on-error` on a test or check step. A red run is a finding for maintain-test.
+- The chaos workflow (`chaos.yml`, run by hand against a broken environment) → chaos-testing. It needs `setup-harness` from these workflows.
