@@ -87,7 +87,20 @@ internal sealed class AtlassianClient : IDisposable
         return await SendAsync(HttpMethod.Post, new Uri(Xray, path), path, new AuthenticationHeaderValue("Bearer", xrayToken), body).ConfigureAwait(false);
     }
 
+    /// <summary>A lost connection or a timeout becomes an <see cref="AtlassianException"/>, which every command reports.</summary>
     private async Task<(int Status, JsonNode? Body)> SendAsync(HttpMethod method, Uri uri, string path, AuthenticationHeaderValue? auth, JsonNode? body)
+    {
+        try
+        {
+            return await SendWithRetriesAsync(method, uri, path, auth, body).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            throw new AtlassianException($"{method.Method} {path} could not reach the site: {Scrub(ex.Message)}");
+        }
+    }
+
+    private async Task<(int Status, JsonNode? Body)> SendWithRetriesAsync(HttpMethod method, Uri uri, string path, AuthenticationHeaderValue? auth, JsonNode? body)
     {
         var json = body?.ToJsonString();
         for (var attempt = 1; ; attempt++)

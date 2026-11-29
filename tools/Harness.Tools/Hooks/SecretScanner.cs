@@ -121,9 +121,10 @@ internal static partial class SecretScanner
     [GeneratedRegex(@"\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{32,}")]
     private static partial Regex ApiKeyToken();
 
-    [GeneratedRegex(@"\b(?:password|passwd|pwd|secret|client[_-]?secret|api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|token)\b[""']?\s*(?:=>|[:=])\s*@?[""']([^""'\s]{8,})[""']", RegexOptions.IgnoreCase)]
+    // (?<![A-Za-z0-9]) instead of \b, so env-style names such as ATLASSIAN_API_TOKEN match too.
+    [GeneratedRegex(@"(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|client[_-]?secret|api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|token)\b[""']?\s*(?:=>|[:=])\s*@?[""']([^""'\s]{8,})[""']", RegexOptions.IgnoreCase)]
     private static partial Regex QuotedAssignment();
 
-    [GeneratedRegex(@"(?:^|[;""'\s])(?:password|pwd)=([^;""'\s]{8,})", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?:^|[;""'\s_])(?:password|pwd)=([^;""'\s]{8,})", RegexOptions.IgnoreCase)]
     private static partial Regex ConnectionStringPassword();
 }

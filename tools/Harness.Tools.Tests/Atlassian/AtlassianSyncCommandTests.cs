@@ -159,6 +159,21 @@ public sealed class AtlassianSyncCommandTests : IDisposable
     }
 
     [Fact]
+    public void Apply_LostConnection_StopsWithTheRerunHint()
+    {
+        Req("REQ-001");
+        using var handler = new FakeHandler()
+            .Reply(HttpStatusCode.OK, Empty)
+            .Fail(new HttpRequestException("The SSL connection could not be established."));
+
+        var (code, _, error) = Run(handler, "--kind", "req", "--apply");
+
+        Assert.Equal(ExitCodes.Failed, code);
+        Assert.Contains("Failed: Create REQ-001: POST /rest/api/3/issue could not reach the site", error, StringComparison.Ordinal);
+        Assert.Contains("rerun to go on from here", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TakeAndImport_ReachThePlanner()
     {
         Req("REQ-001", status: "accepted", body: "Mine", extra: "jira: SCRUM-1\n");
