@@ -1,0 +1,7 @@
+# Chaos Toolkit and the extensions for the chosen targets, pinned to the versions verified by the
+# harness spike (docs/framework-matrix.md "Chaos Toolkit"). Install into chaos/.venv:
+#   python -m venv chaos/.venv
+#   chaos/.venv/bin/python -m pip install -r chaos/requirements.txt   (Windows: chaos\.venv\Scripts\python.exe)
+chaostoolkit==1.21.4
+chaostoolkit-addons==0.12.0
+{{Extensions}}

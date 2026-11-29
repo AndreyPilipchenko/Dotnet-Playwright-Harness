@@ -1,0 +1,53 @@
+version: 1.0.0
+title: The chaos tests pass while a dependency stops answering
+description: >-
+  Makes a Toxiproxy proxy that the application already reaches its dependency through hold every
+  connection without data (a timeout toxic of 0), runs the tests in the chaos category, then removes
+  the toxic. Set TOXIPROXY_HOST, TOXIPROXY_PORT (the API, usually 8474) and CHAOS_PROXY.
+configuration:
+  toxiproxy_host:
+    type: env
+    key: TOXIPROXY_HOST
+  toxiproxy_port:
+    type: env
+    key: TOXIPROXY_PORT
+  proxy:
+    type: env
+    key: CHAOS_PROXY
+steady-state-hypothesis:
+  title: The chaos tests pass
+  probes:
+    - type: probe
+      name: chaos-tests-pass
+      tolerance: 0
+      provider:
+        type: process
+        path: dotnet
+        arguments: ["test", "--project", "tests/{{Name}}.Tests/{{Name}}.Tests.csproj", "{{FilterOption}}", "{{ChaosFilter}}", "--report-trx", "--results-directory", "TestResults/chaos"]
+        timeout: 600
+method:
+  - type: action
+    name: add-timeout
+    provider:
+      type: python
+      module: chaostoxi.toxic.actions
+      func: create_timeout_toxic
+      arguments:
+        for_proxy: ${proxy}
+        toxic_name: chaos-timeout
+        timeout: 0
+rollbacks:
+  - type: action
+    name: remove-timeout
+    provider:
+      type: python
+      module: chaostoxi.toxic.actions
+      func: delete_toxic
+      arguments:
+        for_proxy: ${proxy}
+        toxic_name: chaos-timeout
+controls:
+  - name: baseline-gate
+    provider:
+      type: python
+      module: baseline_gate

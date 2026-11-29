@@ -137,6 +137,11 @@ public class ShellRulesTests
         { "gh variable set NAME", "gh-write" },
         { "gh issue create --title x", "gh-write" },
         { "gh repo delete o/r", "gh-write" },
+        { "chaos run chaos/experiments/docker.yaml", "chaos-run" },
+        { "chaos/.venv/bin/chaos run --rollback-strategy always chaos/experiments/docker.yaml", "chaos-run" },
+        { "& chaos\\.venv\\Scripts\\chaos.exe --log-file x.log run chaos\\experiments\\docker.yaml", "chaos-run" },
+        // --dry=probes skips the tests but still injects the fault.
+        { "chaos run --dry=probes chaos/experiments/docker.yaml", "chaos-run" },
     };
 
     public static TheoryData<string> AllowCases =>
@@ -178,6 +183,11 @@ public class ShellRulesTests
         "gh api repos/o/r/actions/runs/1/artifacts",
         "gh secret list",
         "gh release view v1.0.0",
+        "chaos run --dry=activities chaos/experiments/docker.yaml",
+        "chaos run --dry actions chaos/experiments/docker.yaml",
+        "chaos validate chaos/experiments/docker.yaml",
+        "chaos --version",
+        "Get-Content chaos/experiments/run.yaml",
         "",
     ];
 

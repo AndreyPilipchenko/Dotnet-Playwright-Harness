@@ -1,0 +1,39 @@
+version: 1.0.0
+title: The chaos tests pass while a container of the application is stopped
+description: >-
+  Stops one container of the test environment, runs the tests in the chaos category against it,
+  then starts the container again. Set CHAOS_CONTAINER to the container's name.
+configuration:
+  container:
+    type: env
+    key: CHAOS_CONTAINER
+steady-state-hypothesis:
+  title: The chaos tests pass
+  probes:
+    - type: probe
+      name: chaos-tests-pass
+      tolerance: 0
+      provider:
+        type: process
+        path: dotnet
+        arguments: ["test", "--project", "tests/{{Name}}.Tests/{{Name}}.Tests.csproj", "{{FilterOption}}", "{{ChaosFilter}}", "--report-trx", "--results-directory", "TestResults/chaos"]
+        timeout: 600
+method:
+  - type: action
+    name: stop-container
+    provider:
+      type: process
+      path: docker
+      arguments: ["stop", "${container}"]
+rollbacks:
+  - type: action
+    name: start-container
+    provider:
+      type: process
+      path: docker
+      arguments: ["start", "${container}"]
+controls:
+  - name: baseline-gate
+    provider:
+      type: python
+      module: baseline_gate

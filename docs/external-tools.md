@@ -234,3 +234,18 @@ Documented at code.claude.com/docs/en/workflows.
 - Every workflow-driven loop must also work with workflows disabled, by having the main agent drive the subagents.
 - The `Workflow` tool was not available in the vetting session, and it was still not available on the second check on 2026-11-07. **The live run is deferred** to the first session where the tool exists. Until then no workflow file is written, and the loops are driven by the main agent.
 - Checked a third time on 2026-11-22: still no `Workflow` tool. Even when it arrives, a workflow could only duplicate loops that must already work without it, and it would add `.js`. So build one only if that live run shows a gain the main agent can't get, such as cost or parallel work.
+
+## Chaos testing: Chaos Toolkit vs Thales Chaos Engine (checked 2026-11-22, spiked 2026-11-29)
+
+**Thales Chaos Engine: rejected.** The repository is archived, it has no license, and it works on infrastructure, not on a test suite.
+
+**Chaos Toolkit: accepted, as an optional layer.**
+- **Provenance:** chaostoolkit.org, Apache-2.0. Versions are `chaostoolkit` 1.21.4 (2026-10-05) and `chaostoolkit-lib` 1.45.1. The extensions are `chaostoolkit-addons` 0.12.0, `chaostoolkit-toxiproxy` 0.3.1 and `chaostoolkit-kubernetes` 0.39.0.
+- **How it fits:** a `process` probe runs `dotnet test` on the `chaos` category as the steady state, so the harness adds experiments, not a new test runner. It needs Python 3.12 or later, as an external tool (like Node for playwright-cli). It is installed only when the user chooses the layer (chaos-testing, `scaffold-chaos`).
+- **Tested:** Docker, Toxiproxy and Kubernetes (kind) against Toolshop and a local cluster. The results are in `framework-matrix.md` "Chaos Toolkit".
+- **What the harness adds, and why:**
+  - `chaos run` exits 0 when the tests fail before the fault, so every experiment declares the `baseline_gate` control. That is the harness's only Python file, because Chaos Toolkit controls must be Python.
+  - A missing control is only a warning, so the gate's import is checked before each run.
+  - `hook pre-shell` asks before `chaos run`, unless `--dry=actions` or `--dry=activities` is given.
+- **Not used:** Chaos Toolkit's own agent skill (`chaos skills install`). The harness doesn't copy it. The user may install it through their tool.
+- **Not verified:** the cloud extensions (`chaostoolkit-aws` 0.35.1, `chaostoolkit-azure` 0.17.0, `chaostoolkit-google-cloud-platform` 0.37.0). They are listed in chaos-testing only as unverified recipes.

@@ -113,3 +113,56 @@ jobs:
         env:
           REPO: ${{ github.workspace }}
         run: dotnet run --project "$REPO/tools/Harness.Tools/Harness.Tools.csproj" -c Release --no-build -- ci-summary --results "$PROJECT/TestResults/skeleton" --heading "Skeleton on $FRAMEWORK, $BROWSER"
+
+  # The optional chaos layer: rendered for every target, installed from its pinned requirements,
+  # and each experiment validated and walked with --dry=activities. No fault is injected.
+  chaos-layer:
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [nunit, xunit, mstest]
+    name: chaos layer (${{ matrix.framework }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PROJECT: ${{ github.workspace }}/../generated
+      FRAMEWORK: ${{ matrix.framework }}
+      PYTHONUTF8: '1'
+      # Experiments read these; validation only needs them set.
+      CHAOS_CONTAINER: example
+      CHAOS_LABEL_SELECTOR: app=example
+      CHAOS_DEPLOYMENT: example
+      CHAOS_PROXY: example
+      TOXIPROXY_HOST: localhost
+      TOXIPROXY_PORT: '8474'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Render the chaos layer
+        run: |
+          mkdir -p "$PROJECT/.harness"
+          printf '{ "framework": "%s", "name": "Acme.Shop", "targetFramework": "net10.0" }' "$FRAMEWORK" > "$PROJECT/.harness/project.json"
+          dotnet run --project tools/Harness.Tools/Harness.Tools.csproj -c Release -- \
+            scaffold-chaos --root "$PROJECT" --targets docker,kubernetes,toxiproxy --templates templates
+
+      - name: Install Chaos Toolkit and check the baseline gate
+        working-directory: ${{ env.PROJECT }}
+        run: |
+          python -m pip install -r chaos/requirements.txt
+          PYTHONPATH=chaos/controls python -c "import baseline_gate"
+
+      - name: Validate and dry-run every experiment
+        working-directory: ${{ env.PROJECT }}
+        run: |
+          for experiment in chaos/experiments/*.yaml; do
+            chaos --no-log-file validate "$experiment"
+            PYTHONPATH=chaos/controls chaos --no-log-file run --dry=activities "$experiment"
+          done

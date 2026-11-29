@@ -13,7 +13,7 @@ A [Claude Code](https://claude.com/claude-code) harness for building Playwright 
 
 | Command | Does |
 |---|---|
-| `scaffold`, `scaffold-ci` | Render the walking skeleton, and the GitHub Actions workflows |
+| `scaffold`, `scaffold-ci`, `scaffold-chaos` | Render the walking skeleton, the GitHub Actions workflows, and the optional chaos layer (Chaos Toolkit) |
 | `check-conventions`, `validate-skills` | Check the C# code, and the skills and agents |
 | `traceability`, `tracker` | Check the links from requirement to test to bug, and report them as a page |
 | `ci-summary`, `dashboard` | Turn TRX results into a Markdown summary and an HTML page |

@@ -153,6 +153,7 @@ public class ConventionRuleTests
         { "test-data-source", TestPath, "public class LoginTests\n{\n    private static readonly LoginTestData Data = TestData.Load<LoginTestData>(\"Login\");\n}" },
         { "test-class-naming", TestPath, "public class LoginTests\n{\n    [Test]\n    public Task LogsInAsync() => Task.CompletedTask;\n}" },
         { "category-vocabulary", TestPath, "public class LoginTests\n{\n    [Test, Category(\"smoke\")]\n    public Task AAsync() => Task.CompletedTask;\n\n    [Test, Category(\"regression\"), Category(\"bug:BUG-12\")]\n    public Task BAsync() => Task.CompletedTask;\n}" },
+        { "category-vocabulary", TestPath, "public class CatalogTests\n{\n    [Test, Category(\"chaos\")]\n    public Task AAsync() => Task.CompletedTask;\n\n    [TestMethod, TestCategory(\"chaos\")]\n    public Task BAsync() => Task.CompletedTask;\n}" },
         { "category-vocabulary", TestPath, "public class LoginTests\n{\n    [Test, Category(\"smoke\"), Category(\"tc:TC-012\")]\n    public Task AAsync() => Task.CompletedTask;\n\n    [Fact, Trait(\"Category\", \"tc:TC-013\")]\n    public Task BAsync() => Task.CompletedTask;\n}" },
         { "locator-naming", PagePath, "class LoginPage\n{\n    private ILocator EmailInput => _page.GetByLabel(\"Email\");\n\n    private ILocator ProductRow(string name) => _page.GetByRole(AriaRole.Row);\n}" },
         { "layer-boundary", PagePath, "using Acme.Framework.Utils;\nusing Microsoft.Playwright;\nclass LoginPage { }" },

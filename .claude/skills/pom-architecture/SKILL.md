@@ -76,6 +76,7 @@ always goes through the `suite-runner` agent.
 | Running a test case by hand in the browser, without code, with a run record | execute-test |
 | TRX, summaries, the results page, traces, Allure, checking reports for secrets | reporting |
 | GitHub Actions workflows, CI secrets, reading a CI run from its artifacts | ci-pipeline |
+| Optional chaos tests: Chaos Toolkit experiments that break a test environment (a stopped container, a killed pod, a slow dependency) while the `chaos` tests run | chaos-testing |
 
 ### Review and loop
 

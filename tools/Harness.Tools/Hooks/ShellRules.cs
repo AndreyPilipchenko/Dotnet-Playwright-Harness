@@ -49,6 +49,7 @@ internal static partial class ShellRules
         new("secret-in-command", SecretInCommand(), "the command line mentions a password, token or key"),
         new("sql-delete", SqlDelete(), "DELETE FROM removes database rows"),
         new("gh-write", GhWrite(), "this gh command changes GitHub (runs, PRs, issues, releases, secrets or the repo)"),
+        new("chaos-run", ChaosRun(), "chaos run injects a fault into a shared environment; --dry=activities checks it without one"),
     ];
 
     public static ShellDecision Evaluate(string command, Func<string?> currentBranch, bool allowCommitPush)
@@ -159,4 +160,8 @@ internal static partial class ShellRules
 
     [GeneratedRegex(@"\bgh\s+(?:workflow\s+(?:run|enable|disable)|run\s+(?:rerun|cancel|delete)|pr\s+(?:create|merge|comment|close|reopen|edit|review|ready)|issue\s+(?:create|close|reopen|comment|edit|delete|transfer)|release\s+(?:create|delete|edit|upload|delete-asset)|repo\s+(?:create|delete|edit|rename|archive|fork|sync)|(?:secret|variable)\s+(?:set|delete|remove))\b|\bgh\s+api\b.*(?:\s-X\s*(?:POST|PUT|PATCH|DELETE)\b|\s--method[\s=]+(?:POST|PUT|PATCH|DELETE)\b|\s-f\s|\s--(?:field|raw-field|input)\b)", I)]
     private static partial Regex GhWrite();
+
+    // --dry=actions and --dry=activities skip the method, so no fault; --dry=probes still injects it.
+    [GeneratedRegex(@"\bchaos(?:\.exe)?\s(?:[^|;&]*\s)?run\b(?![^|;&]*\s--dry[=\s]+(?:actions|activities)\b)", I)]
+    private static partial Regex ChaosRun();
 }

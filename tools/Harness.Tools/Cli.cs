@@ -34,6 +34,11 @@ internal static class Cli
                                  --templates <dir>                 (default: found above the tool)
                                  --browsers <list>                 nightly browsers, e.g. chromium,firefox,webkit;
                                                                    smoke runs on the first (default chromium)
+          scaffold-chaos      Render the optional chaos layer (Chaos Toolkit experiments, the baseline gate and a
+                               workflow that runs only by hand). Existing files are never overwritten:
+                                 --targets <list>                  (required) docker, kubernetes, toxiproxy
+                                 --root <dir>                      (default: current directory)
+                                 --templates <dir>                 (default: found above the tool)
           install           Record .harness/project.json and merge the harness hooks into
                                .claude/settings.json (user entries are kept), and add the
                                harness import line to CLAUDE.md. Safe to re-run:
@@ -91,6 +96,8 @@ internal static class Cli
                 return RunScaffold(rest, stdout, stderr);
             case "scaffold-ci":
                 return RunScaffoldCi(rest, stdout, stderr);
+            case "scaffold-chaos":
+                return RunScaffoldChaos(rest, stdout, stderr);
             case "install":
                 return RunInstall(rest, stdout, stderr);
             case "validate-skills":
@@ -216,6 +223,40 @@ internal static class Cli
             }
         }
 
+        return RunIntoProject(values, stdout, stderr, options => Scaffolder.RunCi(options with { Browsers = browsers }));
+    }
+
+    private static int RunScaffoldChaos(string[] args, TextWriter stdout, TextWriter stderr)
+    {
+        if (!TryParseOptions(args, ["--root", "--templates", "--targets"], out var values, out var error))
+        {
+            stderr.WriteLine(error);
+            return ExitCodes.Usage;
+        }
+
+        IReadOnlyList<string> targets;
+        try
+        {
+            targets = values.TryGetValue("--targets", out var list)
+                ? Scaffolder.ParseChaosTargets(list)
+                : throw new ScaffoldException($"scaffold-chaos needs --targets, one or more of: {string.Join(", ", Scaffolder.ChaosTargets.Keys)}.");
+        }
+        catch (ScaffoldException ex)
+        {
+            stderr.WriteLine(ex.Message);
+            return ExitCodes.Usage;
+        }
+
+        return RunIntoProject(values, stdout, stderr, options => Scaffolder.RunChaos(options, targets));
+    }
+
+    /// <summary>Renders into a project where the harness is installed, with the settings recorded in .harness/project.json.</summary>
+    private static int RunIntoProject(
+        Dictionary<string, string> values,
+        TextWriter stdout,
+        TextWriter stderr,
+        Func<ScaffoldOptions, IReadOnlyList<string>> render)
+    {
         var root = Path.GetFullPath(values.GetValueOrDefault("--root") ?? Directory.GetCurrentDirectory());
         var projectFile = Path.Combine(root, ".harness", "project.json");
         JsonNode? project = null;
@@ -245,7 +286,7 @@ internal static class Cli
 
         try
         {
-            var written = Scaffolder.RunCi(new ScaffoldOptions(framework, name, targetFramework, root, templates) { Browsers = browsers });
+            var written = render(new ScaffoldOptions(framework, name, targetFramework, root, templates));
             stdout.WriteLine($"Wrote {written.Count} files into {root}:");
             foreach (var file in written)
             {
