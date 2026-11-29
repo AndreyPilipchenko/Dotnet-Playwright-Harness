@@ -38,6 +38,8 @@ public class CliTests
 
         Assert.Contains("atlassian check", io.Out.ToString(), StringComparison.Ordinal);
         Assert.Contains("atlassian-sync", io.Out.ToString(), StringComparison.Ordinal);
+        Assert.Contains("xray-import", io.Out.ToString(), StringComparison.Ordinal);
+        Assert.Contains("confluence-publish", io.Out.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

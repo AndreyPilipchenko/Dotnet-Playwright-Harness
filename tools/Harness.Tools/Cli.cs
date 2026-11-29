@@ -59,6 +59,8 @@ internal static class Cli
         {{ValidateSkillsCommand.Usage.TrimEnd()}}
         {{AtlassianCheckCommand.Usage.TrimEnd()}}
         {{AtlassianSyncCommand.Usage.TrimEnd()}}
+        {{XrayImportCommand.Usage.TrimEnd()}}
+        {{ConfluencePublishCommand.Usage.TrimEnd()}}
         """;
 
     public static int Run(IReadOnlyList<string> args, TextReader stdin, TextWriter stdout, TextWriter stderr)
@@ -109,6 +111,10 @@ internal static class Cli
                 return AtlassianCheckCommand.Run(rest[1..], stdout, stderr, Environment.GetEnvironmentVariable);
             case "atlassian-sync":
                 return AtlassianSyncCommand.Run(rest, stdout, stderr, Environment.GetEnvironmentVariable);
+            case "xray-import":
+                return XrayImportCommand.Run(rest, stdout, stderr, Environment.GetEnvironmentVariable);
+            case "confluence-publish":
+                return ConfluencePublishCommand.Run(rest, stdout, stderr, Environment.GetEnvironmentVariable);
             default:
                 stderr.WriteLine($"Unknown command '{command}'.");
                 stderr.WriteLine(UsageText);

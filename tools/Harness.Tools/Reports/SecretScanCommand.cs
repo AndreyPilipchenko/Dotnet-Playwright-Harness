@@ -79,7 +79,7 @@ internal static class SecretScanCommand
         return ExitCodes.Ok;
     }
 
-    private static List<ForbiddenValue> ForbiddenValues(string? names, TextWriter stderr, Func<string, string?> env)
+    internal static List<ForbiddenValue> ForbiddenValues(string? names, TextWriter stderr, Func<string, string?> env)
     {
         var values = new List<ForbiddenValue>();
         foreach (var name in (names ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
