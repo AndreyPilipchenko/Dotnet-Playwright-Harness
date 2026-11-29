@@ -133,6 +133,23 @@ public class ScaffolderTests
         Assert.All(["Console.Write", ".Result", ".Wait()"], s => Assert.DoesNotContain(s, text, StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("nunit")]
+    [InlineData("xunit")]
+    [InlineData("mstest")]
+    public void RealTemplates_UseNoNet9OnlyApis(string framework)
+    {
+        // net8.0 is a supported --target-framework (spiked); these two broke its build once.
+        using var dir = new TempDir();
+        Scaffolder.Run(Options(framework, dir.Path));
+
+        foreach (var file in Directory.EnumerateFiles(dir.Path, "*.cs", SearchOption.AllDirectories))
+        {
+            var text = File.ReadAllText(file);
+            Assert.All(["readonly Lock ", "ToHexStringLower"], s => Assert.DoesNotContain(s, text, StringComparison.Ordinal));
+        }
+    }
+
     [Fact]
     public void RealTemplates_TraceFiles_MasksOrRemovesTheTrace()
     {

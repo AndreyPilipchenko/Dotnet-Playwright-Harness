@@ -28,6 +28,8 @@ pwsh -NoProfile -NonInteractive -File scripts/tests/Test-Setup.ps1
 
 End-to-end check of the templates: scaffold into a scratch folder (never into this repo), build, install Chromium with `bin/<cfg>/<tfm>/playwright.ps1 install chromium`, then run `dotnet test --project tests/<Name>.Tests/<Name>.Tests.csproj --report-trx`.
 
+After a change to `templates/ci/` or `templates/chaos/`, render them in a scratch git repository and run actionlint there (the pinned command is in `docs/external-tools.md`).
+
 ## Rules
 
 - **Tooling language:** C#/.NET and PowerShell. Scripts must run on Windows PowerShell 5.1 and pwsh 7. Use `.js` only where a tool requires it.

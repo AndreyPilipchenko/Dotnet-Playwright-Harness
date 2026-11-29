@@ -218,6 +218,22 @@ Used by these skills and agents:
    - `gh secret` and `gh variable`
 4. **Missing or logged out:** the skill says so and stops. `harness-setup` checks `gh auth status` and reports the result without failing.
 
+## actionlint, for the rendered workflows (checked 2026-11-29)
+
+1. **Read:** a static checker for GitHub Actions workflows. It reads `.github/workflows/*.yml` and the `action.yml` of local actions, and checks expressions, contexts, inputs and runner labels. It runs shellcheck on bash `run:` scripts and pyflakes on Python ones. It writes nothing and needs no network.
+2. **Provenance:** `rhysd/actionlint`, MIT license, about 4.4k stars, active (last push 2026-07-16). Release v1.7.12 (2026-03-30). It is used through the maintainer's Docker image, pinned by digest: `rhysd/actionlint:1.7.12` = `rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667` (Go 1.26.1, ShellCheck 0.11.0). Nothing is installed on the host.
+3. **Tested** in a scratch project made with `setup.ps1`, where `scaffold-ci --browsers chromium,firefox,webkit` and `scaffold-chaos --targets docker,kubernetes,toxiproxy` were rendered, and on this repository:
+   ```powershell
+   docker run --rm --network none -v "${PWD}:/repo:ro" -w /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -no-color
+   ```
+   - The folder must be a git repository; otherwise it exits 3 with "No project was found".
+   - Rendered `static-checks.yml`, `smoke.yml`, `nightly.yml` (three browsers) and `chaos.yml`: 0 errors, exit 0. The default `scaffold-ci` (no `--browsers`): 0 errors in 3 files. This repository's `ci.yml`: 0 errors.
+4. **With and without:** the YAML-parse tests can't see these faults, and actionlint found each one planted in a copy of `smoke.yml`, exit 1:
+   - `${{ github.evnt.name }}`: property "evnt" is not defined (`[expression]`);
+   - an unquoted `$HOME/x`: shellcheck SC2086 (`[shellcheck]`);
+   - `bogus-input` on `./.github/actions/run-tests`: input is not defined, with the action's real inputs listed (`[action]`).
+5. **Decision: adopt as a by-hand check for harness maintainers** after a change to `templates/ci/` or `templates/chaos/`. It is not part of the payload, no skill or hook calls it, and consumer projects don't need it.
+
 ## Claude Code workflows
 
 Documented at code.claude.com/docs/en/workflows.
