@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Harness.Tools.Atlassian;
 using Harness.Tools.Conventions;
 using Harness.Tools.Hooks;
 using Harness.Tools.Installing;
@@ -56,6 +57,8 @@ internal static class Cli
         {{DashboardCommand.Usage.TrimEnd()}}
         {{TrackerCommand.Usage.TrimEnd()}}
         {{ValidateSkillsCommand.Usage.TrimEnd()}}
+        {{AtlassianCheckCommand.Usage.TrimEnd()}}
+        {{AtlassianSyncCommand.Usage.TrimEnd()}}
         """;
 
     public static int Run(IReadOnlyList<string> args, TextReader stdin, TextWriter stdout, TextWriter stderr)
@@ -102,6 +105,10 @@ internal static class Cli
                 return RunInstall(rest, stdout, stderr);
             case "validate-skills":
                 return ValidateSkillsCommand.Run(rest, stdout, stderr);
+            case "atlassian" when rest.FirstOrDefault() == "check":
+                return AtlassianCheckCommand.Run(rest[1..], stdout, stderr, Environment.GetEnvironmentVariable);
+            case "atlassian-sync":
+                return AtlassianSyncCommand.Run(rest, stdout, stderr, Environment.GetEnvironmentVariable);
             default:
                 stderr.WriteLine($"Unknown command '{command}'.");
                 stderr.WriteLine(UsageText);

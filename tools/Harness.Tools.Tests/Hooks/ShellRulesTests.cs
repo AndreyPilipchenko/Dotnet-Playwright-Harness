@@ -142,6 +142,10 @@ public class ShellRulesTests
         { "& chaos\\.venv\\Scripts\\chaos.exe --log-file x.log run chaos\\experiments\\docker.yaml", "chaos-run" },
         // --dry=probes skips the tests but still injects the fault.
         { "chaos run --dry=probes chaos/experiments/docker.yaml", "chaos-run" },
+        { "dotnet .harness/tools/bin/Harness.Tools.dll atlassian-sync --kind req --apply", "atlassian-write" },
+        { "dotnet run --project .harness/tools/Harness.Tools -- atlassian-sync --apply --kind tc --take TC-001=local", "atlassian-write" },
+        { "dotnet .harness/tools/bin/Harness.Tools.dll xray-import --results TestResults/smoke --apply", "atlassian-write" },
+        { "dotnet .harness/tools/bin/Harness.Tools.dll confluence-publish --source docs/qa/test-plans/TP-001.md --title Plan --apply", "atlassian-write" },
     };
 
     public static TheoryData<string> AllowCases =>
@@ -188,6 +192,10 @@ public class ShellRulesTests
         "chaos validate chaos/experiments/docker.yaml",
         "chaos --version",
         "Get-Content chaos/experiments/run.yaml",
+        "dotnet .harness/tools/bin/Harness.Tools.dll atlassian-sync --kind req",
+        "dotnet .harness/tools/bin/Harness.Tools.dll atlassian check",
+        "dotnet .harness/tools/bin/Harness.Tools.dll xray-import --results TestResults/smoke",
+        "dotnet .harness/tools/bin/Harness.Tools.dll atlassian-sync --kind req; dotnet test --apply-later",
         "",
     ];
 
