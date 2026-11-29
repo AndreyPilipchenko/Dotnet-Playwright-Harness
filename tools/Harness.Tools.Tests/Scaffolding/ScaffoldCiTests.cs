@@ -17,6 +17,8 @@ public partial class ScaffoldCiTests
         ".github/workflows/static-checks.yml",
     ];
 
+    private const string Xray = ".github/workflows/xray.yml";
+
     private static string Templates => Path.Combine(RepoPaths.Root, "templates");
 
     private static TempDir Project(string framework = "nunit")
@@ -35,7 +37,17 @@ public partial class ScaffoldCiTests
 
     private static (int Code, string Out, string Err) Scaffold(TempDir dir) => Run("--root", dir.Path, "--templates", Templates);
 
-    private static string AllText(TempDir dir) => string.Concat(Files.Select(f => File.ReadAllText(dir.Combine(f))));
+    /// <summary>Every rendered file, the optional xray.yml included.</summary>
+    private static string[] Rendered(TempDir dir) => [.. Files, .. File.Exists(dir.Combine(Xray)) ? [Xray] : Array.Empty<string>()];
+
+    private static string AllText(TempDir dir) => string.Concat(Rendered(dir).Select(f => File.ReadAllText(dir.Combine(f))));
+
+    private static void ScaffoldWithXray(TempDir dir)
+    {
+        Scaffold(dir);
+        var (code, _, err) = Run("--root", dir.Path, "--templates", Templates, "--xray");
+        Assert.True(code == ExitCodes.Ok, err);
+    }
 
     [Fact]
     public void UnknownOption_IsAUsageError()
@@ -82,6 +94,7 @@ public partial class ScaffoldCiTests
             Assert.True(File.Exists(dir.Combine(f)), f);
             Assert.Contains(f, output, StringComparison.Ordinal);
         });
+        Assert.False(File.Exists(dir.Combine(Xray)));
     }
 
     [Theory]
@@ -103,7 +116,7 @@ public partial class ScaffoldCiTests
     public void ProjectValues_AreFilledIn_AndGitHubExpressionsAreKept()
     {
         using var dir = Project();
-        Scaffold(dir);
+        ScaffoldWithXray(dir);
 
         var text = AllText(dir);
 
@@ -131,7 +144,7 @@ public partial class ScaffoldCiTests
     public void Actions_ArePinned_AndComeOnlyFromGitHub()
     {
         using var dir = Project();
-        Scaffold(dir);
+        ScaffoldWithXray(dir);
 
         var uses = UsesLine().Matches(AllText(dir)).Select(m => m.Groups[1].Value).ToList();
 
@@ -143,9 +156,9 @@ public partial class ScaffoldCiTests
     public void EveryWorkflow_HasLeastPrivilege_AndATimeout()
     {
         using var dir = Project();
-        Scaffold(dir);
+        ScaffoldWithXray(dir);
 
-        Assert.All(Files.Where(f => f.Contains("workflows", StringComparison.Ordinal)), f =>
+        Assert.All(Rendered(dir).Where(f => f.Contains("workflows", StringComparison.Ordinal)), f =>
         {
             var text = File.ReadAllText(dir.Combine(f));
             Assert.Contains("permissions:", text, StringComparison.Ordinal);
@@ -159,9 +172,9 @@ public partial class ScaffoldCiTests
     public void Inputs_ReachShellsThroughTheEnvironment_NeverInline()
     {
         using var dir = Project();
-        Scaffold(dir);
+        ScaffoldWithXray(dir);
 
-        foreach (var file in Files)
+        foreach (var file in Rendered(dir))
         {
             var inRun = false;
             var indent = 0;
@@ -288,6 +301,8 @@ public partial class ScaffoldCiTests
         Assert.Contains("label: regression-${{ matrix.browser }}", nightly, StringComparison.Ordinal);
     }
 
+    // Proof run 46264655233: download-artifact put a lone matching artifact straight into artifacts/, so a
+    // one-browser nightly found no results. gh run download -p always makes a folder per artifact.
     [Fact]
     public void Reports_PassOneRunPerChosenBrowser_EvenOneWithoutResults()
     {
@@ -298,7 +313,9 @@ public partial class ScaffoldCiTests
 
         var nightly = Nightly(dir).ReplaceLineEndings("\n");
 
-        Assert.Contains("pattern: results-regression-*", nightly, StringComparison.Ordinal);
+        Assert.Contains("gh run download \"$GITHUB_RUN_ID\" -R \"$GITHUB_REPOSITORY\" -p 'results-regression-*' -D artifacts", nightly, StringComparison.Ordinal);
+        Assert.Contains("actions: read", nightly, StringComparison.Ordinal);
+        Assert.DoesNotContain("download-artifact", nightly, StringComparison.Ordinal);
         Assert.Contains("for browser in chromium webkit; do", nightly, StringComparison.Ordinal);
         Assert.Contains("runs+=(--run \"regression-$browser=artifacts/results-regression-$browser\")", nightly, StringComparison.Ordinal);
         Assert.DoesNotContain("artifacts/results-regression-*/", nightly, StringComparison.Ordinal);
@@ -327,6 +344,51 @@ public partial class ScaffoldCiTests
         var checks = File.ReadAllText(dir.Combine(".github/workflows/static-checks.yml")).ReplaceLineEndings("\n");
 
         Assert.Contains("concurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n", checks, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Xray_AddsOnlyTheImportWorkflow_ToAProjectWithCi()
+    {
+        using var dir = Project();
+        Scaffold(dir);
+
+        var (code, output, err) = Run("--root", dir.Path, "--templates", Templates, "--xray");
+
+        Assert.True(code == ExitCodes.Ok, err);
+        Assert.Contains(Xray, output, StringComparison.Ordinal);
+        Assert.DoesNotContain("nightly.yml", output, StringComparison.Ordinal);
+        var xray = File.ReadAllText(dir.Combine(Xray));
+        var nightlyName = File.ReadAllLines(dir.Combine(".github/workflows/nightly.yml")).Single(l => l.StartsWith("name: ", StringComparison.Ordinal))["name: ".Length..];
+        Assert.Contains($"workflows: [{nightlyName}]", xray, StringComparison.Ordinal);
+        Assert.Contains("NIGHTLY_RUN_ID: ${{ github.event.workflow_run.id }}", xray, StringComparison.Ordinal);
+        Assert.Contains("actions: read", xray, StringComparison.Ordinal);
+        Assert.Contains("gh run download \"$NIGHTLY_RUN_ID\" -R \"$GITHUB_REPOSITORY\" -p 'results-regression-*' -D artifacts", xray, StringComparison.Ordinal);
+        Assert.DoesNotContain("download-artifact", xray, StringComparison.Ordinal);
+        Assert.Contains("secret-scan --path artifacts --forbid-env ATLASSIAN_API_TOKEN,XRAY_CLIENT_SECRET", xray, StringComparison.Ordinal);
+        Assert.Contains("xray-import --results", xray, StringComparison.Ordinal);
+        Assert.True(xray.IndexOf("secret-scan", StringComparison.Ordinal) < xray.IndexOf("xray-import --results", StringComparison.Ordinal), "the scan runs before the import");
+        foreach (var name in new[] { "ATLASSIAN_SITE", "ATLASSIAN_EMAIL", "ATLASSIAN_API_TOKEN", "XRAY_CLIENT_ID", "XRAY_CLIENT_SECRET" })
+        {
+            Assert.Contains($"{name}: ${{{{ secrets.{name} }}}}", xray, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Xray_WithoutTheNightlyWorkflow_IsRefused_AndWritesNothing()
+    {
+        using var dir = Project();
+
+        var (code, _, err) = Run("--root", dir.Path, "--templates", Templates, "--xray");
+
+        Assert.Equal(ExitCodes.Failed, code);
+        Assert.Contains("nightly.yml", err, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(dir.Combine(".github")));
+    }
+
+    [Fact]
+    public void Xray_WithBrowsers_IsAUsageError()
+    {
+        Assert.Equal(ExitCodes.Usage, Run("--xray", "--browsers", "chromium").Code);
     }
 
     [GeneratedRegex(@"(?m)^\s*(?:- )?uses:\s*(\S+)")]

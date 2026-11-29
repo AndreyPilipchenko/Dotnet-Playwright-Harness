@@ -22,6 +22,8 @@ answered: ask. Spaces around names and capital letters are fine (`" Firefox , we
 An unknown, repeated or empty name is a usage error (exit 64) that writes nothing.
 It reads the framework and name from `.harness/project.json`, and never overwrites an existing file.
 
+**Xray (optional), after the workflows exist:** `scaffold-ci --xray` adds only `workflows/xray.yml`. When a nightly run completes it imports that run's results, one Test Execution per browser (atlassian). Ask first, because it writes to Xray every night. It needs the repository secrets `ATLASSIAN_SITE`, `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN`, `XRAY_CLIENT_ID` and `XRAY_CLIENT_SECRET`, plus the TC records' `jira:` keys committed. A run that leads to no TC key fails with "Nothing to import".
+
 | File under `.github/` | Runs | Does |
 |---|---|---|
 | `workflows/static-checks.yml` | Pull requests (a newer push cancels the older run), by hand | Build with warnings as errors, check-conventions, traceability, validate-skills, vulnerable packages |
@@ -73,4 +75,5 @@ really needed, have the `suite-runner` agent extract only the failing step.
 
 - Running, re-running or watching a workflow (`gh workflow run`, `gh run rerun`, `gh run watch`) only when the user asks. `hook pre-shell` asks before the first two.
 - Never weaken a check to make CI green: no skips, no `continue-on-error` on a test or check step. A red run is a finding for maintain-test.
+- What `xray.yml` imports, and the Atlassian setup → atlassian
 - The chaos workflow (`chaos.yml`, run by hand against a broken environment) → chaos-testing. It needs `setup-harness` from these workflows.

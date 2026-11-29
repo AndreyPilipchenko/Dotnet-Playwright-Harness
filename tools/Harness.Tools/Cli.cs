@@ -35,6 +35,8 @@ internal static class Cli
                                  --templates <dir>                 (default: found above the tool)
                                  --browsers <list>                 nightly browsers, e.g. chromium,firefox,webkit;
                                                                    smoke runs on the first (default chromium)
+                                 --xray                            add only xray.yml, which imports each nightly
+                                                                   run into Xray; needs nightly.yml already
           scaffold-chaos      Render the optional chaos layer (Chaos Toolkit experiments, the baseline gate and a
                                workflow that runs only by hand). Existing files are never overwritten:
                                  --targets <list>                  (required) docker, kubernetes, toxiproxy
@@ -216,10 +218,22 @@ internal static class Cli
 
     private static int RunScaffoldCi(string[] args, TextWriter stdout, TextWriter stderr)
     {
-        if (!TryParseOptions(args, ["--root", "--templates", "--browsers"], out var values, out var error))
+        var xray = args.Contains("--xray", StringComparer.Ordinal);
+        if (!TryParseOptions([.. args.Where(a => a != "--xray")], ["--root", "--templates", "--browsers"], out var values, out var error))
         {
             stderr.WriteLine(error);
             return ExitCodes.Usage;
+        }
+
+        if (xray)
+        {
+            if (values.ContainsKey("--browsers"))
+            {
+                stderr.WriteLine("--xray adds only xray.yml, so it takes no --browsers.");
+                return ExitCodes.Usage;
+            }
+
+            return RunIntoProject(values, stdout, stderr, Scaffolder.RunCiXray);
         }
 
         IReadOnlyList<string>? browsers = null;

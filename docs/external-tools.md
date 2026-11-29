@@ -280,3 +280,13 @@ Documented at code.claude.com/docs/en/workflows.
 5. **Decision: rejected.** `Harness.Tools/Atlassian/Adf.cs` and `Storage.cs` are written by hand for the spiked subset.
 
 **Atlassian.SDK (Jira): rejected without a spike.** On NuGet, its newest release (13.0.0) is from 2022-03-13. It depends on RestSharp and Newtonsoft.Json. Nothing found says it supports Jira REST v3 (ADF descriptions) or `POST /rest/api/3/search/jql`, which the Phase 3 spike verified; the old search API returns 410. There is also no .NET client for Xray Cloud's GraphQL and import API, or for Confluence v2. The harness's `AtlassianClient` is a thin `HttpClient` wrapper over the spiked calls.
+
+## Atlassian Cloud REST APIs: Jira v3, Xray Cloud v2, Confluence v2 (checked 2026-11-29)
+
+1. **Read:** the Jira Cloud platform REST API v3, Xray Cloud's REST v2 and GraphQL API, and the Confluence Cloud REST API v2. These are the vendors' own public APIs. No package is added; `Harness.Tools/Atlassian/AtlassianClient.cs` calls them over `HttpClient`.
+2. **Provenance:** first-party (Atlassian, and Xblend for Xray). Auth: Basic with an Atlassian API token for Jira and Confluence, and an Xray API key exchanged at `POST /api/v2/authenticate` for a token.
+3. **Tested:** every call the harness makes was spiked against a sandbox site (`framework-matrix.md`, "Atlassian Cloud", "Phase 4b spike" and "Phase 4c spike"), and the suite uses the recorded payloads with no live calls.
+4. **With and without:** without them, records and Jira would be kept in step by hand. With them, writes go through commands that print the plan first, and `hook pre-shell` asks before each `--apply` (rule `atlassian-write`).
+5. **Decision: adopted** for `atlassian check`, `atlassian-sync`, `xray-import`, `confluence-publish` and `scaffold-ci --xray`.
+
+**Atlassian MCP server: rejected, not spiked.** Its writes would go around the dry run and the `atlassian-write` Ask rule, because hooks can't see MCP calls. It would also cost tool-schema context in every session. The commands above do the same jobs (see `mcp.md`).

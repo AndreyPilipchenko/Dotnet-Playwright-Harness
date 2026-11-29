@@ -58,3 +58,4 @@ See reporting.
 
 - This skill reads; it changes no records. Fixing a finding goes to the skill named in the gap list.
 - Test run results (pass, fail, known failures) come from the TRX files, not from the records.
+- The same results in Xray, or a test plan on a Confluence page → atlassian. The tracker page itself is HTML and isn't published there.

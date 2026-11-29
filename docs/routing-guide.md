@@ -35,6 +35,7 @@ Agents are started by the skills, not by you. They load when Claude Code starts,
 | "Summarize the run", "make the results page", "check the reports for secrets" | `reporting` | |
 | "What did last night's CI run do" | `ci-pipeline` | |
 | "Add chaos tests", "does the app survive a stopped container or a slow database" | `chaos-testing` | |
+| "Sync our test cases with Xray", "import last night's results into Xray", "publish the test plan to Confluence" | `atlassian` | |
 
 ## Changing the framework
 
@@ -70,7 +71,7 @@ These load while code is being written or reviewed. You rarely ask for them dire
 The hooks run without being asked. Until `setup.ps1` has built the tool, they do nothing and block nothing.
 
 - Blocked: a push to the default branch, a write that looks like a hard-coded secret, catastrophic commands, and repeating a failed `dotnet test` with no edit in between.
-- Asks first: destructive commands; `gh` actions that change something, such as `gh workflow run` or `gh pr merge`; reading `.env`, key, certificate or saved sign-in (`.auth`) files in a shell; printing environment variables or user-secrets; a password or token on a command line; and `chaos run`, which injects a fault (`--dry=activities` doesn't).
+- Asks first: destructive commands; `gh` actions that change something, such as `gh workflow run` or `gh pr merge`; reading `.env`, key, certificate or saved sign-in (`.auth`) files in a shell; printing environment variables or user-secrets; a password or token on a command line; `chaos run`, which injects a fault (`--dry=activities` doesn't); and `atlassian-sync`, `xray-import` or `confluence-publish` with `--apply`, which write to Jira, Xray or Confluence.
 - Warns: convention findings in an edited `.cs` file, such as a test that never calls a `Verify*` method.
 
 Hooks don't see MCP calls, so see [mcp.md](mcp.md) before adding a server.
