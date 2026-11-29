@@ -26,6 +26,7 @@ internal sealed class AtlassianSettings
     {
         var jira = Object(section, "jira", "atlassian");
         JiraProject = Text(jira, "project", "atlassian.jira");
+        Jql = jira.ContainsKey("jql") ? Text(jira, "jql", "atlassian.jira") : null;
         IssueTypes = Map(Object(jira, "issueTypes", "atlassian.jira"), "atlassian.jira.issueTypes", ["req", "bug", "tc"]);
 
         var status = Object(section, "status", "atlassian");
@@ -34,8 +35,8 @@ internal sealed class AtlassianSettings
             k => StatusMap(Object(status, k.Key, "atlassian.status"), "atlassian.status." + k.Key, k.Value),
             StringComparer.Ordinal);
 
-        Priority = Map(Object(section, "priority", "atlassian"), "atlassian.priority", RecordKind.TestCase.Fields["priority"]!);
-        Severity = Map(Object(section, "severity", "atlassian"), "atlassian.severity", RecordKind.BugReport.Fields["severity"]!);
+        Priority = Reversible(Map(Object(section, "priority", "atlassian"), "atlassian.priority", RecordKind.TestCase.Fields["priority"]!), "atlassian.priority");
+        Severity = Reversible(Map(Object(section, "severity", "atlassian"), "atlassian.severity", RecordKind.BugReport.Fields["severity"]!), "atlassian.severity");
 
         var confluence = Object(section, "confluence", "atlassian");
         ConfluenceSpace = Text(confluence, "space", "atlassian.confluence");
@@ -43,6 +44,9 @@ internal sealed class AtlassianSettings
     }
 
     public string JiraProject { get; }
+
+    /// <summary>Optional JQL that narrows which issues are in scope; null when not set.</summary>
+    public string? Jql { get; }
 
     /// <summary>Jira issue type per record kind: <c>req</c>, <c>bug</c>, <c>tc</c>.</summary>
     public IReadOnlyDictionary<string, string> IssueTypes { get; }
@@ -77,7 +81,15 @@ internal sealed class AtlassianSettings
         new(section as JsonObject ?? throw new AtlassianException("atlassian must be an object."));
 
     /// <param name="kind"><c>req</c> or <c>bug</c>.</param>
-    public JiraStatus ToJira(string kind, string value) => statuses[kind][value];
+    public JiraStatus ToJira(string kind, string value) =>
+        statuses[kind].TryGetValue(value, out var status) ? status : throw new AtlassianException($"status \"{value}\" isn't in atlassian.status.{kind}");
+
+    /// <summary>The Jira priority for a TC priority (<c>tc</c>) or a BUG severity (<c>bug</c>).</summary>
+    public string ToJiraPriority(string kind, string value)
+    {
+        var (map, name) = kind == "tc" ? (Priority, "priority") : (Severity, "severity");
+        return map.TryGetValue(value, out var priority) ? priority : throw new AtlassianException($"{name} \"{value}\" isn't in atlassian.{name}");
+    }
 
     /// <summary>The record value for a Jira status, or null when none maps to it. An entry whose label the issue has wins over one without a label.</summary>
     public string? FromJira(string kind, string status, IReadOnlyCollection<string> labels)
@@ -90,6 +102,30 @@ internal sealed class AtlassianSettings
         }
 
         return labelled.Count == 1 ? labelled[0].Key : matches.FirstOrDefault(e => e.Value.Label is null).Key;
+    }
+
+    /// <summary>The labels the status map of a kind uses (such as <c>wont-fix</c>), which a push adds or removes.</summary>
+    public IReadOnlyList<string> StatusLabels(string kind) =>
+        [.. statuses[kind].Values.Select(s => s.Label).OfType<string>().Distinct(StringComparer.Ordinal)];
+
+    /// <summary>The TC priority (<c>tc</c>) or BUG severity (<c>bug</c>) for a Jira priority, or null when none maps to it.</summary>
+    public string? FromPriority(string kind, string jiraPriority)
+    {
+        var map = kind switch { "tc" => Priority, "bug" => Severity, _ => null };
+        return map?.FirstOrDefault(e => string.Equals(e.Value, jiraPriority, StringComparison.OrdinalIgnoreCase)).Key;
+    }
+
+    private static Dictionary<string, string> Reversible(Dictionary<string, string> map, string where)
+    {
+        foreach (var (a, b) in map.SelectMany((x, i) => map.Skip(i + 1).Select(y => (x, y))))
+        {
+            if (string.Equals(a.Value, b.Value, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new AtlassianException($"{where} maps \"{a.Key}\" and \"{b.Key}\" to the same Jira priority ({a.Value})");
+            }
+        }
+
+        return map;
     }
 
     private static Dictionary<string, JiraStatus> StatusMap(JsonObject map, string where, string[] vocabulary)

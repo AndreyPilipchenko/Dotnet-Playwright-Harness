@@ -7,7 +7,11 @@ using System.Text.Json.Nodes;
 namespace Harness.Tools.Atlassian;
 
 /// <summary>A failed Atlassian call or bad Atlassian settings. The message never holds the site host or a credential.</summary>
-internal sealed class AtlassianException(string message) : Exception(message);
+internal sealed class AtlassianException(string message, int? status = null) : Exception(message)
+{
+    /// <summary>The HTTP status of a failed call; null for a settings or credentials error.</summary>
+    public int? Status { get; } = status;
+}
 
 /// <summary>
 /// Jira and Confluence (Basic auth on the site) and Xray Cloud (Bearer token) over one HttpClient.
@@ -110,7 +114,7 @@ internal sealed class AtlassianClient : IDisposable
             {
                 var messages = parsed is null ? [] : Messages(parsed);
                 throw new AtlassianException($"{method.Method} {path} returned {status}" +
-                    (messages.Count > 0 ? ": " + Scrub(string.Join("; ", messages)) : "."));
+                    (messages.Count > 0 ? ": " + Scrub(string.Join("; ", messages)) : "."), status);
             }
 
             return (status, parsed);

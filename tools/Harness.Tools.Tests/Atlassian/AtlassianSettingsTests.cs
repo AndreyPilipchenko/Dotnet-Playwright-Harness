@@ -147,6 +147,46 @@ public class AtlassianSettingsTests
     }
 
     [Fact]
+    public void Jql_IsOptional_AndKeptWhenSet()
+    {
+        Assert.Null(Parse(Sample).Jql);
+
+        var json = Sample.Replace("\"project\": \"SCRUM\",", "\"project\": \"SCRUM\", \"jql\": \"labels = qa\",", StringComparison.Ordinal);
+
+        Assert.Equal("labels = qa", Parse(json).Jql);
+    }
+
+    [Fact]
+    public void EmptyJql_Fails()
+    {
+        var json = Sample.Replace("\"project\": \"SCRUM\",", "\"project\": \"SCRUM\", \"jql\": \"\",", StringComparison.Ordinal);
+
+        var ex = Assert.Throws<AtlassianException>(() => Parse(json));
+
+        Assert.Equal("atlassian.jira.jql must be a non-empty string", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("tc", "Medium", "medium")]
+    [InlineData("bug", "highest", "critical")]
+    [InlineData("tc", "Lowest", null)]
+    [InlineData("req", "High", null)]
+    public void FromPriority_ReversesThePriorityOrSeverityMap(string kind, string jira, string? expected)
+    {
+        Assert.Equal(expected, Parse(Sample).FromPriority(kind, jira));
+    }
+
+    [Fact]
+    public void PriorityMapThatCantBeReversed_Fails()
+    {
+        var json = Sample.Replace("\"critical\": \"Highest\"", "\"critical\": \"high\"", StringComparison.Ordinal);
+
+        var ex = Assert.Throws<AtlassianException>(() => Parse(json));
+
+        Assert.Equal("atlassian.severity maps \"critical\" and \"high\" to the same Jira priority (high)", ex.Message);
+    }
+
+    [Fact]
     public void Install_KeepsTheSection()
     {
         using var root = new TempDir();

@@ -124,6 +124,7 @@ public class AtlassianClientTests
         var ex = await Assert.ThrowsAsync<AtlassianException>(() => client.SiteAsync(HttpMethod.Put, "/rest/api/3/issue/SCRUM-1"));
 
         Assert.Equal("PUT /rest/api/3/issue/SCRUM-1 returned 400: " + message, ex.Message);
+        Assert.Equal(400, ex.Status);
     }
 
     [Fact]

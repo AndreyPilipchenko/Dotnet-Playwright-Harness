@@ -596,6 +596,24 @@ The spike ran PowerShell `Invoke-WebRequest` scripts in a scratch folder. Creden
 - **Link types on the site:** Blocks, Cloners, Defect ("created by"/"created"), Duplicate, Relates and Test ("is tested by"/"tests"). Defect and Test came with Xray.
 - **ADF round trip** (sent through create, read back): headings, paragraphs, `strong`, `em`, `code` and `link` marks, `bulletList`, `orderedList`, `codeBlock` with a `language`, and a `table` of `tableHeader`/`tableCell` came back **identical**, except that every table cell gained `"attrs":{}`.
 - **Storage-format round trip:** `h2`, `p`, `strong`, `em`, `code`, `a href`, `ul`, `ol`, a `table` with `th`/`td`, and the `code` macro with a `language` parameter and a CDATA body came back identical, except that the macro gained `ac:schema-version="1"` and an `ac:macro-id`.
+- **Phase 4b spike (2026-11-29, the same sandbox, tag `harness-spike-4b-20261129`; SCRUM-11 to SCRUM-13 deleted, then 404):**
+  - **Xray step edits** go through GraphQL. All four returned 200 and changed the steps that `getTests` read back:
+    - `updateTestStep(stepId, step:{action, result})` gives `{warnings: []}`;
+    - `addTestStep(issueId, step:{action, data, result})` gives the new step with its `id`;
+    - `removeTestStep(stepId)` and `removeAllTestSteps(issueId)` give a message string.
+  - **None of them changed the Jira issue's `updated`**, checked 3 s after each call. A step edit can't be seen through `updated`.
+  - **Priority:** `fields.priority:{name}` was accepted on create (Story, Bug: 201) and on edit (Story, Bug, Test: 204), and read back. The Bug's `editmeta` didn't list `priority`, but the PUT still worked. The site's priorities are Highest, High, Medium, Low, Lowest.
+  - **Transitions:** `GET …/transitions` lists every status as `{id, to.name}` (11 To Do … 51 Done), including the current one, the same for Story, Bug and Test. A transition can be looked up by the target status name.
+  - **A Test made with `createTest`** (summary, project, labels and steps only) then took `PUT fields:{description:<ADF>, priority}`, which returned 204 and read back.
+  - **Coverage read-back:** after `POST /issueLink` `{type:Test, inwardIssue:<Test>, outwardIssue:<Story>}`, the Test's `fields.issuelinks` held `{id, type.name: "Test", outwardIssue.key: <Story>}`. `search/jql` returns the same with `fields:["issuelinks"]`. `DELETE /issueLink/{id}` returned 204.
+  - **Labels:** `update:{labels:[{add}]}` and `[{remove}]` each returned 204. Removing a label leaves the other labels in place.
+  - **Blockquote round trip:** a `blockquote` of two `paragraph`s, one with a `strong` mark, came back identical through Jira create and read. In storage format, `<blockquote><p>…<strong>…</strong>…</p><p>…</p></blockquote>` came back identical through Confluence create and read. The page was trashed, then purged, then 404, also with `?status=trashed`.
+  - **Live sync run** (a temporary probe test using the real `SyncPlanner`, `SyncApplier` and `JiraReader`; run twice, the second time after quotes were added to the subset; SCRUM-16, 17, 19 and 20 were deleted afterwards and returned 404). What it did, in order:
+    - created a REQ and a TC (Xray steps and a `Test` link), and the next run found nothing to do;
+    - a summary edit in Jira was pulled, and a comment was ignored;
+    - an Xray `updateTestStep` edit was found by the Jira-side hash and pulled into the Steps table;
+    - edits on both sides gave a conflict with both values, and `take local` pushed the record;
+    - after each write, the next run found nothing to do.
 - **Not measured:** the Confluence attachment size limit and the Xray evidence size limit (only a 17-byte file was sent), a real 429 and its `Retry-After`, company-managed Jira projects, Markdown → ADF on content beyond the subset above, and Windows PowerShell 5.1 (the Phase 4 client is C#).
 
 ## Probe test and scratch copy (verified 2026-11-08)

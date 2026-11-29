@@ -41,6 +41,15 @@ internal static class Storage
 
                 html.Append("</").Append(list).Append('>');
                 break;
+            case "blockquote":
+                html.Append("<blockquote>");
+                foreach (var paragraph in Adf.Children(block))
+                {
+                    Wrap(html, "p", paragraph!);
+                }
+
+                html.Append("</blockquote>");
+                break;
             case "codeBlock":
                 html.Append("<ac:structured-macro ac:name=\"code\">");
                 if (block["attrs"]?["language"]?.GetValue<string>() is { } language)
