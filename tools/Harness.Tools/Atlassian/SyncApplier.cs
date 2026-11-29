@@ -57,6 +57,17 @@ internal sealed class SyncApplier(AtlassianClient client, AtlassianSettings sett
         return results;
     }
 
+    private JsonObject WithLabels(JsonObject fields, string[] statusLabels)
+    {
+        string[] labels = [.. settings.Labels, .. statusLabels];
+        if (labels.Length > 0)
+        {
+            fields["labels"] = new JsonArray([.. labels.Select(l => (JsonNode)l)]);
+        }
+
+        return fields;
+    }
+
     private async Task CreateAsync(string kind, SyncRecord record, SyncFields local, IReadOnlyDictionary<string, string> requirementKeys)
     {
         string key;
@@ -64,7 +75,7 @@ internal sealed class SyncApplier(AtlassianClient client, AtlassianSettings sett
         {
             var data = await client.XrayGraphQlAsync(CreateTest, new JsonObject
             {
-                ["fields"] = new JsonObject { ["summary"] = local.Title, ["project"] = new JsonObject { ["key"] = settings.JiraProject } },
+                ["fields"] = WithLabels(new JsonObject { ["summary"] = local.Title, ["project"] = new JsonObject { ["key"] = settings.JiraProject } }, []),
                 ["steps"] = Steps(local.Steps),
             }).ConfigureAwait(false);
             key = data["createTest"]?["test"]?["jira"]?["key"]?.GetValue<string>() ?? throw new AtlassianException("createTest returned no key.");
@@ -74,10 +85,7 @@ internal sealed class SyncApplier(AtlassianClient client, AtlassianSettings sett
             var fields = Fields(kind, local);
             fields["project"] = new JsonObject { ["key"] = settings.JiraProject };
             fields["issuetype"] = new JsonObject { ["name"] = settings.IssueTypes[kind] };
-            if (settings.ToJira(kind, local.Status!).Label is { } label)
-            {
-                fields["labels"] = new JsonArray(label);
-            }
+            WithLabels(fields, settings.ToJira(kind, local.Status!).Label is { } label ? [label] : []);
 
             var (_, created) = await client.SiteAsync(HttpMethod.Post, "/rest/api/3/issue", new JsonObject { ["fields"] = fields }).ConfigureAwait(false);
             key = created?["key"]?.GetValue<string>() ?? throw new AtlassianException("POST /rest/api/3/issue returned no key.");

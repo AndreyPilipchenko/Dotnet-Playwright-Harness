@@ -725,4 +725,8 @@ A new NUnit project (`setup.ps1`, name `Shop.Pilot`) against Toolshop and the sa
 
 The `cd`/`Set-Location` compounds stay: suite-runner's `Set-Location '<folder>'; ` prefix is how the rerun hook tells a scratch copy from the project. The label and per-record sync findings are a separate change.
 
+**Fixed after the pilot (2026-11-29, live in the sandbox):**
+- `atlassian.jira.labels` goes on every issue a sync creates: on the Jira `POST /rest/api/3/issue` fields, and on the Xray `createTest` `jira.fields`. A Story and a Test were created with `labels: ["harness-spike5"]`. Both had the label in Jira, and with `jql: "labels = harness-spike5"` the next dry runs showed both `In sync`. Status labels such as `wont-fix` are added after the project labels. Both issues were deleted (404).
+- `atlassian-sync --only <ID>` (repeatable) keeps only those records in the plan, plus any `--import`. It filters locally, so no Jira call changes. The atlassian and requirements-analysis skills ask the user before syncing a split story.
+
 The sandbox was cleaned: SCRUM-32, 33 and 34 return 404.

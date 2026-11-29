@@ -120,6 +120,33 @@ public sealed class SyncApplierTests : IDisposable
         Assert.Equal("SCRUM-4", SyncRecord.Read("tc", record.Path).Field("jira"));
     }
 
+    [Fact]
+    public async Task Create_AddsTheProjectLabels_ToEveryKind()
+    {
+        var settings = AtlassianSettings.Parse(JsonNode.Parse(AtlassianSettingsTests.Sample.Replace(
+            "\"project\": \"SCRUM\",", "\"project\": \"SCRUM\", \"labels\": [\"team-a\"],", StringComparison.Ordinal))!);
+        var bug = Write("bug", "BUG-001", "---\nid: BUG-001\ntitle: Total\nstatus: wont-fix\nseverity: critical\ncases:\nissue:\n---\n\nBody\n");
+        var tc = Write("tc", "TC-001", "---\nid: TC-001\ntitle: T\nrequirements:\npriority: low\nautomation: planned\n---\n\nIntro\n");
+        using var handler = new FakeHandler()
+            .Reply(HttpStatusCode.Created, """{"id":"10003","key":"SCRUM-3"}""")
+            .Reply(HttpStatusCode.OK, JiraReaderTests.Issue("SCRUM-3", "Done"))
+            .Reply(HttpStatusCode.OK, JiraReaderTests.Issue("SCRUM-3", "Done"))
+            .Reply(HttpStatusCode.OK, "\"token\"")
+            .Reply(HttpStatusCode.OK, """{"data":{"createTest":{"test":{"issueId":"10004","jira":{"key":"SCRUM-4"}},"warnings":[]}}}""")
+            .Reply(HttpStatusCode.NoContent)
+            .Reply(HttpStatusCode.OK, JiraReaderTests.Issue("SCRUM-4", "To Do"))
+            .Reply(HttpStatusCode.OK, """{"data":{"getTests":{"results":[]}}}""");
+        using var client = JiraReaderTests.Client(handler);
+        var applier = new SyncApplier(client, settings, root: "unused");
+
+        await applier.ApplyAsync("bug", [Action(SyncActionKind.Create, bug)], NoKeys);
+        var results = await applier.ApplyAsync("tc", [Action(SyncActionKind.Create, tc)], NoKeys);
+
+        Assert.Null(Assert.Single(results).Error);
+        Assert.Equal("""["team-a","wont-fix"]""", Body(handler.Requests[0])["fields"]!["labels"]!.ToJsonString());
+        Assert.Equal("""["team-a"]""", Body(handler.Requests[4])["variables"]!["fields"]!["labels"]!.ToJsonString());
+    }
+
     // ── push ─────────────────────────────────────────────────────────────
 
     [Fact]

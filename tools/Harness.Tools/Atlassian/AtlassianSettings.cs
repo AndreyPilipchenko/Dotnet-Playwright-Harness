@@ -28,6 +28,12 @@ internal sealed class AtlassianSettings
         JiraProject = Text(jira, "project", "atlassian.jira");
         Jql = jira.ContainsKey("jql") ? Text(jira, "jql", "atlassian.jira") : null;
         IssueTypes = Map(Object(jira, "issueTypes", "atlassian.jira"), "atlassian.jira.issueTypes", ["req", "bug", "tc"]);
+        Labels = jira["labels"] switch
+        {
+            null => [],
+            JsonArray a when a.All(l => l is JsonValue v && v.TryGetValue<string>(out var t) && t.Length > 0 && !t.Any(char.IsWhiteSpace)) => [.. a.Select(l => l!.GetValue<string>())],
+            _ => throw new AtlassianException("atlassian.jira.labels must be a list of labels without spaces"),
+        };
 
         var status = Object(section, "status", "atlassian");
         statuses = StatusVocabularies.ToDictionary(
@@ -50,6 +56,9 @@ internal sealed class AtlassianSettings
 
     /// <summary>Jira issue type per record kind: <c>req</c>, <c>bug</c>, <c>tc</c>.</summary>
     public IReadOnlyDictionary<string, string> IssueTypes { get; }
+
+    /// <summary>The labels every issue a sync creates gets, so the team's filters find it (<c>atlassian.jira.labels</c>).</summary>
+    public IReadOnlyList<string> Labels { get; }
 
     /// <summary>Jira priority per TC priority.</summary>
     public IReadOnlyDictionary<string, string> Priority { get; }

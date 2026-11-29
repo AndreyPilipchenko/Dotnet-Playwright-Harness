@@ -170,6 +170,24 @@ public sealed class AtlassianSyncCommandTests : IDisposable
         Assert.Contains("Import        SCRUM-5  as REQ-002", output, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Only_KeepsTheNamedRecords_AndImports()
+    {
+        Req("REQ-001", extra: "jira: SCRUM-1\nsynced-hash: 0000000000000000\njira-hash: 0000000000000000\n");
+        Req("REQ-002");
+        Req("REQ-003");
+        using var handler = new FakeHandler().Reply(HttpStatusCode.OK, Page(JiraReaderTests.Issue("SCRUM-1"), JiraReaderTests.Issue("SCRUM-5"), JiraReaderTests.Issue("SCRUM-6")));
+
+        var (_, output, _) = Run(handler, "--kind", "req", "--only", "REQ-002", "--import", "SCRUM-5");
+
+        Assert.Equal("""
+            Create        REQ-002  Sign in
+            Import        SCRUM-5  as REQ-004
+            Dry run: rerun with --apply to write 2 change(s).
+
+            """.ReplaceLineEndings("\n"), output.ReplaceLineEndings("\n"));
+    }
+
     // ── failures to run ──────────────────────────────────────────────────
 
     [Fact]
@@ -189,6 +207,7 @@ public sealed class AtlassianSyncCommandTests : IDisposable
     [InlineData(new[] { "--kind", "story" }, "atlassian-sync needs --kind req, bug or tc.")]
     [InlineData(new[] { "--kind", "req", "--take", "REQ-001" }, "--take needs <ID>=local or <ID>=jira, not 'REQ-001'.")]
     [InlineData(new[] { "--kind", "req", "--take", "REQ-009=local" }, "--take REQ-009: there is no such record in docs/qa/requirements.")]
+    [InlineData(new[] { "--kind", "req", "--only", "REQ-009" }, "--only REQ-009: there is no such record in docs/qa/requirements.")]
     [InlineData(new[] { "--kind", "req", "--bogus" }, "Unknown option '--bogus'.")]
     public void UsageErrors(string[] args, string message)
     {
