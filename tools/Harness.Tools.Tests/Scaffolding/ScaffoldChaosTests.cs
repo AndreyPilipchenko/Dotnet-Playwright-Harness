@@ -224,6 +224,20 @@ public partial class ScaffoldChaosTests
         Assert.Contains("state[\"status\"] = \"failed\"", gate, StringComparison.Ordinal);
     }
 
+    // A docker-only install has no logzero (only the Toxiproxy extension brings it), and a gate that
+    // cannot be imported stops every run. So it may import the standard library only.
+    [Fact]
+    public void TheBaselineGate_ImportsOnlyTheStandardLibrary()
+    {
+        using var dir = Project();
+        Scaffold(dir, "docker");
+
+        var imports = Read(dir, "chaos/controls/baseline_gate.py").Split('\n')
+            .Where(l => l.StartsWith("import ", StringComparison.Ordinal) || l.StartsWith("from ", StringComparison.Ordinal));
+
+        Assert.Equal(["import logging", "from typing import Any"], imports);
+    }
+
     [Fact]
     public void TheGitignore_KeepsTheVenvAndLogsOut()
     {

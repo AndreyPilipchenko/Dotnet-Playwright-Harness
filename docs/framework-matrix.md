@@ -504,10 +504,11 @@ Installed into a venv: `python -m venv`, then `pip install chaostoolkit==1.21.4 
 - Toxiproxy's API refuses requests whose User-Agent looks like a browser (`User agent not allowed`). Python's `requests` is not refused.
 - Toxiproxy only works when the application is configured to reach its dependency through the proxy. In the spike, the API's `DB_HOST` was set to the proxy through a compose override, and it was reverted afterwards.
 - **On GitHub Actions** (`ubuntu-latest`, Python 3.12 via `actions/setup-python@v7`): the repository's `chaos-layer` job passed for NUnit, xUnit and MSTest in the PR run 46237937032 and the `main` run 46237948427 of #39 (2026-11-29). For each framework, the job rendered all four experiments and installed `chaos/requirements.txt` with pip. `import baseline_gate` worked, and every experiment passed `chaos validate` and `chaos run --dry=activities`.
+- **Found and fixed (2026-11-29): the gate could not be imported without the Toxiproxy extension.** `baseline_gate.py` imported `logzero`. `chaostoolkit-lib` 1.45.1 doesn't require it; of the pinned packages, only `chaostoolkit-toxiproxy` 0.3.1 lists it (the PyPI `requires_dist` of it and of `chaostoolkit-kubernetes` were checked). In a new venv from a `--targets docker` `requirements.txt`, `import baseline_gate` raised `ModuleNotFoundError`, so `chaos.yml` would have stopped at "Check the baseline gate". The earlier runs and the `chaos-layer` CI job installed every target, which hid it. The gate now logs through the standard library logger `chaostoolkit`, and a test limits it to standard library imports.
+- **Real probe on all three frameworks (2026-11-29, Windows 11, Python 3.14.3, docker target only):** after the fix, each skeleton plus one `chaos` UI test ran `docker-stop.yaml` against Toolshop with the API stopped. Each gave: baseline met, method and rollback succeeded, `deviated: true`, exit 1, a TRX with exactly 1 test (so the NUnit, MSTest and xUnit filters match under the probe), and one trace under `TRACE_DIR`.
 - **Not verified:**
   - the generated `chaos.yml` against a real environment;
   - a real fault on Linux;
-  - the xUnit and MSTest filters under a real probe (a dry run skips the probes);
   - cloud targets (`chaostoolkit-aws` 0.35.1, `chaostoolkit-azure` 0.17.0, `chaostoolkit-google-cloud-platform` 0.37.0; there is no sandbox account);
   - `chaos skills install`.
 
