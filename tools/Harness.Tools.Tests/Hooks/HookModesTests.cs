@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Harness.Tools.Hooks;
 
 namespace Harness.Tools.Tests.Hooks;
 
@@ -85,6 +86,27 @@ public sealed class HookModesTests : IDisposable
         Assert.Contains("\"decision\":\"deny\"", lines[0], StringComparison.Ordinal);
         Assert.Contains("\"rule\":\"git-reset-hard\"", lines[1], StringComparison.Ordinal);
         Assert.All(lines, l => Assert.Contains("\"session_id\":\"s1\"", l, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void PreShell_RecordsTheCommandShapeAsTrigger_WithoutValues()
+    {
+        _host.Shell("gci env: | Select-String TOKEN");
+
+        var entry = JsonNode.Parse(File.ReadAllLines(_host.StateFile("hook-events.jsonl")).Single())!;
+        Assert.Equal("env-dump", entry["rule"]!.GetValue<string>());
+        Assert.Equal("gci env: | Select-String", entry["trigger"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void PreShell_RerunBlock_RecordsTheCommandShapeAsTrigger()
+    {
+        _host.AfterShell(TestCommand, FailedOutput);
+        _host.Shell(TestCommand);
+
+        var entry = JsonNode.Parse(File.ReadAllLines(_host.StateFile("hook-events.jsonl")).Single())!;
+        Assert.Equal("test-rerun-unchanged", entry["rule"]!.GetValue<string>());
+        Assert.Equal(ShellText.Shape(TestCommand), entry["trigger"]!.GetValue<string>());
     }
 
     // ── rerun breaker ────────────────────────────────────────────────────
@@ -251,6 +273,16 @@ public sealed class HookModesTests : IDisposable
         Assert.Equal(2, r.Code);
         Assert.Contains("github-token", r.Err, StringComparison.Ordinal);
         Assert.DoesNotContain(GitHubToken, r.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PreWrite_RecordsTheRelativePathAsTrigger_NotTheSecret()
+    {
+        Write("src/Acme.Framework/Config/Settings.cs", "var t = \"" + GitHubToken + "\";");
+
+        var line = File.ReadAllLines(_host.StateFile("hook-events.jsonl")).Single();
+        Assert.Equal("src/Acme.Framework/Config/Settings.cs", JsonNode.Parse(line)!["trigger"]!.GetValue<string>());
+        Assert.DoesNotContain(GitHubToken, line, StringComparison.Ordinal);
     }
 
     [Fact]

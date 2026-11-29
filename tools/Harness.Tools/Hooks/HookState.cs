@@ -43,7 +43,7 @@ internal sealed class HookState(string projectRoot)
         TryWrite(LedgerPath(sessionId), path => File.WriteAllText(path, node.ToJsonString()));
     }
 
-    public void AppendEvent(string sessionId, string mode, string decision, string rule, DateTimeOffset now) =>
+    public void AppendEvent(string sessionId, string mode, string decision, string rule, string trigger, DateTimeOffset now) =>
         AppendJsonLine("hook-events.jsonl", new JsonObject
         {
             ["ts"] = now.ToString("O"),
@@ -51,6 +51,7 @@ internal sealed class HookState(string projectRoot)
             ["mode"] = mode,
             ["decision"] = decision,
             ["rule"] = rule,
+            ["trigger"] = trigger,
         });
 
     /// <summary>How many deny and ask decisions this session made.</summary>
