@@ -20,7 +20,7 @@ internal sealed record TrxTest(
     string? ClassName);
 
 /// <summary>The tests of one or more TRX files. <see cref="RunProblem"/> is set when the run itself reported a failure.</summary>
-internal sealed record TrxRun(IReadOnlyList<TrxTest> Tests, TimeSpan Duration, string? RunProblem)
+internal sealed record TrxRun(IReadOnlyList<TrxTest> Tests, TimeSpan Duration, string? RunProblem, DateTimeOffset? Start = null)
 {
     public IEnumerable<TrxTest> With(TrxOutcome outcome) => Tests.Where(t => t.Outcome == outcome);
 }
@@ -90,7 +90,7 @@ internal static class TrxReader
         }
 
         var duration = start is { } s && finish is { } f && f >= s ? f - s : TimeSpan.Zero;
-        return new TrxRun(tests, duration, problemFound ? problem ?? string.Empty : null);
+        return new TrxRun(tests, duration, problemFound ? problem ?? string.Empty : null, start);
     }
 
     private static XElement Load(string file)

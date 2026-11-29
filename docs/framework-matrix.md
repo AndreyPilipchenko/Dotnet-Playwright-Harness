@@ -629,6 +629,8 @@ The spike ran PowerShell `Invoke-WebRequest` scripts in a scratch folder. Creden
     - `--apply` for `req`, then `tc`, created SCRUM-21 and SCRUM-22. Each dry run afterwards said `In sync: 1 record(s).`
     - `hook pre-shell` asked (`atlassian-write`) for the `--apply` command and allowed the dry run.
     - Both issues were deleted afterwards (404).
+  - **TRX test name → trace file (2026-11-29, Windows 11, Chromium, net10.0):** each framework's skeleton got a probe class with one failing test and two failing data rows `"a b"` and `"a_b"`, run with `TRACE_DIR` set. The name given to `TraceFiles.PathFor` is the TRX `className` + `.` + `testName` on NUnit (`RowsAsync("a b")`) and MSTest (`RowsAsync ("a b")`). On xUnit it is `testName` alone, which already starts with the class (`…ProbeTests.RowsAsync(v: "a b")`). That is the full name `TrxReader` already gives, so `xray-import --evidence` finds a trace by the `-<8 hex>.zip` fingerprint of that name. All 9 fingerprints matched, and the dry run on the three real TRX files found all 9 traces.
+  - **Not run live (4c-2):** `xray-import --apply` and `confluence-publish --apply`. Their request bodies are the spiked ones above (Xray import, `POST` under a parent, `PUT` with version + 1) and are pinned by tests. Their dry runs ran against the sandbox: `confluence-publish` found the space and the parent page `test space Home`.
 - **Not measured:** the Confluence attachment size limit and the Xray evidence size limit (only a 17-byte file was sent), a real 429 and its `Retry-After`, company-managed Jira projects, Markdown → ADF on content beyond the subset above, and Windows PowerShell 5.1 (the Phase 4 client is C#).
 
 ## Probe test and scratch copy (verified 2026-11-08)
