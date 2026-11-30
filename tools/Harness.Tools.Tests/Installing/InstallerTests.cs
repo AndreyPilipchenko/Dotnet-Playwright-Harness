@@ -145,6 +145,163 @@ public class InstallerTests
         Assert.Equal(expected, Installer.DefaultName(folder));
     }
 
+    // ── a project that already has Playwright tests ──────────────────────
+
+    private static void TestProject(TempDir root, string path, string framework = "NUnit", string tfm = "<TargetFramework>net8.0</TargetFramework>") =>
+        root.Write(path, $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>{tfm}</PropertyGroup>
+              <ItemGroup>
+                <PackageReference Include="Microsoft.Playwright" Version="1.0.0" />
+                <PackageReference Include="{framework}" Version="1.0.0" />
+              </ItemGroup>
+            </Project>
+            """);
+
+    private static bool ProjectJsonExists(TempDir root) => File.Exists(root.Combine(".harness", "project.json"));
+
+    [Fact]
+    public void ExistingProject_FirstInstall_RecordsItsFrameworkTfmAndRunner()
+    {
+        using var root = new TempDir();
+        TestProject(root, "Shop.Tests/Shop.Tests.csproj");
+
+        var result = Install(root, framework: null);
+
+        var project = Project(root);
+        Assert.Equal("nunit", project["framework"]!.GetValue<string>());
+        Assert.Equal("net8.0", project["targetFramework"]!.GetValue<string>());
+        Assert.Equal("vstest", project["runner"]!.GetValue<string>());
+        Assert.Equal(["Shop.Tests/Shop.Tests.csproj"], result.Adopted!.Projects);
+    }
+
+    [Fact]
+    public void ExistingProject_OnMtp_RecordsMtp()
+    {
+        using var root = new TempDir();
+        TestProject(root, "Shop.Tests/Shop.Tests.csproj");
+        root.Write("global.json", """{ "test": { "runner": "Microsoft.Testing.Platform" } }""");
+
+        Install(root, framework: null);
+
+        Assert.Equal("mtp", Project(root)["runner"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void ExistingProject_GivenTheSameFrameworkAndTfm_IsAccepted()
+    {
+        using var root = new TempDir();
+        TestProject(root, "Shop.Tests/Shop.Tests.csproj");
+
+        Install(root, framework: "NUnit", tfm: "net8.0");
+
+        Assert.Equal("nunit", Project(root)["framework"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("mstest", null, "nunit")]
+    [InlineData(null, "net10.0", "net8.0")]
+    public void ExistingProject_OptionThatContradictsIt_IsRefused_AndNothingIsWritten(string? framework, string? tfm, string named)
+    {
+        using var root = new TempDir();
+        TestProject(root, "Shop.Tests/Shop.Tests.csproj");
+
+        var ex = Assert.Throws<InstallException>(() => Install(root, framework, tfm: tfm));
+
+        Assert.Contains(named, ex.Message, StringComparison.Ordinal);
+        Assert.False(ProjectJsonExists(root));
+    }
+
+    [Fact]
+    public void ExistingProjects_OnTwoFrameworks_AreRefused_NamingEach()
+    {
+        using var root = new TempDir();
+        TestProject(root, "A/A.csproj");
+        TestProject(root, "B/B.csproj", "MSTest");
+
+        var ex = Assert.Throws<InstallException>(() => Install(root, framework: null));
+
+        Assert.Contains("A/A.csproj", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("mstest", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("--framework", ex.Message, StringComparison.Ordinal);
+        Assert.False(ProjectJsonExists(root));
+    }
+
+    [Fact]
+    public void ExistingProjects_OnTwoFrameworks_TakeAGivenOneOfThem()
+    {
+        using var root = new TempDir();
+        TestProject(root, "A/A.csproj");
+        TestProject(root, "B/B.csproj", "MSTest");
+
+        Install(root, framework: "mstest");
+
+        Assert.Equal("mstest", Project(root)["framework"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void ExistingProject_WithoutAFrameworkPackage_IsRefused_NamingTheOption()
+    {
+        using var root = new TempDir();
+        TestProject(root, "Shop.Tests/Shop.Tests.csproj", "FluentAssertions");
+
+        var ex = Assert.Throws<InstallException>(() => Install(root, framework: null));
+
+        Assert.Contains("--framework", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ExistingProject_WithAnUnknownTfm_IsRefused_UnlessGiven()
+    {
+        using var root = new TempDir();
+        TestProject(root, "Shop.Tests/Shop.Tests.csproj", tfm: "<TargetFramework>$(Tfm)</TargetFramework>");
+
+        var ex = Assert.Throws<InstallException>(() => Install(root, framework: null));
+        Assert.Contains("--target-framework", ex.Message, StringComparison.Ordinal);
+        Assert.False(ProjectJsonExists(root));
+
+        Install(root, framework: null, tfm: "net9.0");
+        Assert.Equal("net9.0", Project(root)["targetFramework"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void ExistingProject_OnXunitV2_IsRefused()
+    {
+        using var root = new TempDir();
+        TestProject(root, "Shop.Tests/Shop.Tests.csproj", "xunit");
+
+        var ex = Assert.Throws<InstallException>(() => Install(root, framework: null));
+
+        Assert.Contains("xunit.v3", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ExistingProject_Reinstall_KeepsTheRecordedValues()
+    {
+        using var root = new TempDir();
+        TestProject(root, "Shop.Tests/Shop.Tests.csproj");
+        root.Write(".harness/project.json", """{ "framework": "nunit", "name": "Acme.Shop", "targetFramework": "net10.0" }""");
+
+        var result = Install(root, framework: null, name: null);
+
+        Assert.Null(result.Adopted);
+        Assert.Equal("net10.0", Project(root)["targetFramework"]!.GetValue<string>());
+        Assert.Null(Project(root)["runner"]);
+    }
+
+    [Fact]
+    public void Cli_Install_ExistingProject_SaysWhatItFound()
+    {
+        using var root = new TempDir();
+        TestProject(root, "Shop.Tests/Shop.Tests.csproj");
+        var io = new Console3();
+
+        var code = Cli.Run(["install", "--root", root.Path, "--settings-template", Template], io.In, io.Out, io.Err);
+
+        Assert.Equal(ExitCodes.Ok, code);
+        Assert.Contains("Found 1 test project: Shop.Tests/Shop.Tests.csproj (nunit, net8.0, vstest).", io.Out.ToString(), StringComparison.Ordinal);
+    }
+
     // ── settings.json ────────────────────────────────────────────────────
 
     [Fact]

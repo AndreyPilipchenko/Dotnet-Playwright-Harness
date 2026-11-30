@@ -79,6 +79,33 @@ try {
     $r = Invoke-Script $setup @('-Target', $harness, '-Framework', 'nunit')
     Check 'fails' ($r.Code -ne 0)
 
+    Write-Host 'First install into a project that already has Playwright tests, without -Framework'
+    $existing = Join-Path $work 'existing-tests'
+    New-Item -ItemType Directory -Path (Join-Path $existing 'Shop.Tests') | Out-Null
+    Set-Content -LiteralPath (Join-Path $existing 'Shop.Tests\Shop.Tests.csproj') -Value @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include='Microsoft.Playwright.NUnit' Version='1.0.0' />
+    <PackageReference Include="NUnit" Version="4.0.0" />
+  </ItemGroup>
+</Project>
+'@
+    # A junction back to the project root must not send either scan into a loop.
+    New-Item -ItemType Junction -Path (Join-Path $existing 'Shop.Tests\loop') -Target $existing | Out-Null
+    $r = Invoke-Script $setup @('-Target', $existing)
+    Check "exits 0 $(if ($r.Code -ne 0) { $r.Output })" ($r.Code -eq 0)
+    $existingJson = Read-Json (Join-Path $existing '.harness\project.json')
+    Check 'records the project''s framework, target framework and runner' ($existingJson.framework -eq 'nunit' -and $existingJson.targetFramework -eq 'net8.0' -and $existingJson.runner -eq 'vstest')
+    Check 'points to adopting, not scaffolding' ($r.Output -match 'adopt' -and $r.Output -notmatch 'scaffold --framework')
+    $existingSetup = Join-Path $existing '.harness\setup.ps1'
+    $r = Invoke-Script $existingSetup @()
+    Check "re-run before the layout still points to adopting $(if ($r.Code -ne 0) { $r.Output })" ($r.Code -eq 0 -and $r.Output -match 'adopt' -and $r.Output -notmatch 'scaffold --framework')
+    $existingJson | Add-Member -NotePropertyName 'layout' -NotePropertyValue ([pscustomobject]@{ tests = @('Shop.Tests') })
+    [IO.File]::WriteAllText((Join-Path $existing '.harness\project.json'), ($existingJson | ConvertTo-Json -Depth 5))
+    $r = Invoke-Script $existingSetup @()
+    Check "re-run with a layout prints neither hint $(if ($r.Code -ne 0) { $r.Output })" ($r.Code -eq 0 -and $r.Output -notmatch 'adopt' -and $r.Output -notmatch 'scaffold --framework')
+
     Write-Host 'First install'
     $r = Invoke-Script $setup @('-Target', $project, '-Framework', 'nunit', '-Name', 'Acme.Shop')
     Check "exits 0 $(if ($r.Code -ne 0) { $r.Output })" ($r.Code -eq 0)

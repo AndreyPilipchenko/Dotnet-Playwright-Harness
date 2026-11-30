@@ -15,7 +15,7 @@ scripts/setup.ps1 -Target C:\src\shop-tests -Framework nunit -Name Acme.Shop
 | Parameter | Meaning |
 |---|---|
 | `-Target` | The project root. Default: the current directory |
-| `-Framework` | `nunit`, `xunit` or `mstest`. Needed on the first install; later runs use `.harness/project.json` |
+| `-Framework` | `nunit`, `xunit` or `mstest`. Needed on the first install, unless the project already has Playwright tests (see Adopt an existing project); later runs use `.harness/project.json` |
 | `-Name` | The project name used by scaffold. Default: from `project.json`, or the folder name |
 | `-TargetFramework` | Default: from `project.json`, or `net10.0` |
 
@@ -37,6 +37,20 @@ team's own rules in `CLAUDE.md`, never in the imported file, because updates rep
 builds the tool and re-merges the hooks. Until it runs, the hooks fail open and guard nothing.
 
 Then restart Claude Code, and go to scaffold-framework if there is no framework yet.
+
+### Adopt an existing project
+
+When the project already has Playwright tests, don't scaffold. Adopt it:
+
+1. Run `scripts/setup.ps1 -Target <project>` without `-Framework`. Install reads the test projects (a `.csproj` with a `Microsoft.Playwright` package) and records their framework, target framework and `runner`: `mtp` when `global.json` selects `Microsoft.Testing.Platform`, otherwise `vstest`. It prints what it found. When it can't decide (two frameworks, a target framework set in `Directory.Build.props`) it stops and names the option to pass. xunit v2 is refused; the harness is for xunit.v3.
+2. Confirm the printed values with the user.
+3. Read the project's folders and propose a `layout` (section 3, "A project with its own layout"): where the framework code, the tests, the base test class and the test data are. Confirm it with the user, write it into `.harness/project.json`, and re-run `.harness/setup.ps1`.
+4. Run `dotnet .harness/tools/bin/Harness.Tools.dll check-conventions` and summarize the findings by rule for the user, with a count and one example each. Most are differences from the harness conventions in code that works.
+5. Fix every `secret-literal`, `secret-in-test-data` and `playwright-internal-api` finding first: they can't be recorded as legacy. Move the values to `Secrets.Get` or use the public API.
+6. Run `check-conventions --write-baseline`. It records the rest as legacy in `.harness/conventions-baseline.json`, so only new code is held to the conventions, and writes `.harness/migration.md`: the findings by rule, most first, as a backlog for run-impl-loop. Show the user its table.
+7. Commit nothing. Show `git status --short` and suggest a commit message.
+
+Keeping one of the project's own conventions instead of the harness's (its naming, or test methods without `Async`) isn't supported yet: for now every difference goes to the backlog.
 
 ## 2. Update
 
@@ -113,7 +127,7 @@ The steps are in [signed-in sessions](../../utility-classes/references/signed-in
     "framework": ["PlaywrightExamples"],
     "tests": ["PlaywrightExamples/Tests"],
     "setup": ["PlaywrightExamples/TestBase.cs"],
-    "testData": "PlaywrightExamples/resources/testData"
+    "testData": "PlaywrightExamples/TestData"
   },
   "runner": "vstest"
   ```

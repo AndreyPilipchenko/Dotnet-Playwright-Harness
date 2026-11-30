@@ -67,6 +67,7 @@ internal static class ConventionCommand
             {
                 var path = ConventionChecker.WriteBaseline(options.Root, report);
                 stdout.WriteLine($"Recorded {report.Findings.Count} findings as legacy in {path}.");
+                stdout.WriteLine($"The backlog, by rule: {Path.Combine(Path.GetFullPath(options.Root), ConventionChecker.MigrationRelativePath)}.");
                 return ExitCodes.Ok;
             }
 

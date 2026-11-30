@@ -15,6 +15,9 @@ internal static class ConventionChecker
 {
     public const string BaselineRelativePath = ".harness/conventions-baseline.json";
 
+    /// <summary>The backlog that <see cref="WriteBaseline"/> writes next to the baseline.</summary>
+    public const string MigrationRelativePath = ".harness/migration.md";
+
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
     /// <param name="root">The project root (where src/ and tests/ live).</param>
@@ -101,7 +104,45 @@ internal static class ConventionChecker
         var path = Path.Combine(Path.GetFullPath(root), BaselineRelativePath);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, document.ToJsonString(Indented) + Environment.NewLine);
+        File.WriteAllText(Path.Combine(Path.GetFullPath(root), MigrationRelativePath), Backlog(report.Findings));
         return path;
+    }
+
+    /// <summary>The baselined findings by rule, most first, for people to work through.</summary>
+    private static string Backlog(IReadOnlyList<Finding> findings)
+    {
+        var text = new StringBuilder();
+        text.AppendLine("# Convention backlog").AppendLine();
+        text.AppendLine($"Findings recorded as legacy in `{BaselineRelativePath}`. They don't fail `check-conventions`, but new code must not");
+        text.AppendLine("repeat them. Fix them over time (run-impl-loop), then run `check-conventions --write-baseline` again.");
+        text.AppendLine("That command rewrites this file, so don't edit it by hand.").AppendLine();
+        if (findings.Count == 0)
+        {
+            return text.AppendLine("No legacy findings.").ToString();
+        }
+
+        var groups = findings.GroupBy(f => f.Rule)
+            .OrderByDescending(g => g.Count())
+            .ThenBy(g => g.Key, StringComparer.Ordinal)
+            .ToList();
+        text.AppendLine("| Rule | Severity | Findings | Files |").AppendLine("|---|---|---|---|");
+        foreach (var g in groups)
+        {
+            var severity = g.Any(f => f.Severity == Severity.Fail) ? "FAIL" : "WARN";
+            text.AppendLine($"| `{g.Key}` | {severity} | {g.Count()} | {g.Select(f => f.File).Distinct(StringComparer.Ordinal).Count()} |");
+        }
+
+        foreach (var g in groups)
+        {
+            text.AppendLine().AppendLine($"## {g.Key} ({g.Count()})").AppendLine();
+            text.AppendLine(ConventionRules.ById(g.Key).Why).AppendLine();
+            foreach (var f in g.OrderBy(f => f.File, StringComparer.Ordinal).ThenBy(f => f.Line))
+            {
+                text.AppendLine($"- `{f.File}:{f.Line}`");
+            }
+        }
+
+        return text.ToString();
     }
 
     // ── scope ────────────────────────────────────────────────────────────
