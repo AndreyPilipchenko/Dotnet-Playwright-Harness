@@ -12,7 +12,11 @@ namespace Harness.Tools.Installing;
 /// <param name="SettingsTemplate">The harness hook and permission block (templates/settings.harness.json).</param>
 internal sealed record InstallOptions(string Root, string? Framework, string? Name, string? TargetFramework, string SettingsTemplate);
 
-internal sealed record InstallResult(string ProjectJson, string Settings, int HarnessHandlers, int UserHandlers, ClaudeMdChange ClaudeMd);
+internal sealed record InstallResult(string ProjectJson, string Settings, int HarnessHandlers, int UserHandlers, ClaudeMdChange ClaudeMd)
+{
+    /// <summary>The project's own test projects, read on a first install; null otherwise.</summary>
+    public ExistingProject? Adopted { get; init; }
+}
 
 internal sealed class InstallException(string message) : Exception(message);
 
@@ -39,7 +43,15 @@ internal static partial class Installer
         var settingsPath = Path.Combine(root, ".claude", "settings.json");
 
         // Read and validate everything before writing anything.
+        var firstInstall = !File.Exists(projectPath);
         var project = ReadObject(projectPath) ?? [];
+        var adopted = firstInstall ? ExistingProject.Find(root) : null;
+        if (adopted is not null)
+        {
+            options = Adopt(options, adopted);
+            project["runner"] = adopted.Runner;
+        }
+
         var recorded = project["framework"]?.GetValue<string>();
         var framework = options.Framework ?? recorded
             ?? throw new InstallException("No framework given and none recorded in .harness/project.json. Pass nunit, xunit or mstest.");
@@ -88,7 +100,39 @@ internal static partial class Installer
         UpdateGitignore(Path.Combine(root, ".harness", ".gitignore"));
         var claudeMd = ClaudeMd.Ensure(Path.Combine(root, "CLAUDE.md"));
 
-        return new InstallResult(projectPath, settingsPath, CountHandlers(template), userHandlers, claudeMd);
+        return new InstallResult(projectPath, settingsPath, CountHandlers(template), userHandlers, claudeMd) { Adopted = adopted };
+    }
+
+    /// <summary>Takes the framework and target framework from the project's own test projects; a given option must agree with them.</summary>
+    private static InstallOptions Adopt(InstallOptions options, ExistingProject found)
+    {
+        var projects = string.Join(", ", found.Projects);
+        if (found.Frameworks.Contains("xunit-v2"))
+        {
+            throw new InstallException(
+                $"The test projects ({projects}) use xunit v2 (the xunit package). The harness supports xunit.v3; move the project to xunit.v3 first.");
+        }
+
+        return options with
+        {
+            Framework = Pick("framework", "--framework", options.Framework?.ToLowerInvariant(), found.Frameworks, unknown: found.Frameworks.Count == 0, projects),
+            TargetFramework = Pick("target framework", "--target-framework", options.TargetFramework, found.TargetFrameworks, found.UnknownTargetFramework, projects),
+        };
+    }
+
+    private static string Pick(string what, string option, string? given, IReadOnlyList<string> detected, bool unknown, string projects)
+    {
+        var seen = detected.Count == 0 ? "none that the harness can read" : string.Join(", ", detected);
+        if (given is not null)
+        {
+            return detected.Count == 0 || detected.Contains(given, StringComparer.Ordinal)
+                ? given
+                : throw new InstallException($"The test projects ({projects}) use the {what} {seen}; {option} {given} doesn't match.");
+        }
+
+        return detected.Count == 1 && !unknown
+            ? detected[0]
+            : throw new InstallException($"Found the test projects {projects} with the {what} {seen}{(unknown && detected.Count > 0 ? " and one set elsewhere" : string.Empty)}. Pass {option}.");
     }
 
     /// <summary>A valid dotted C# name from a folder name: <c>my-shop.e2e</c> becomes <c>MyShop.E2e</c>.</summary>

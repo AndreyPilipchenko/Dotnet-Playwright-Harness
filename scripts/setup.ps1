@@ -204,6 +204,21 @@ function Test-Interactive {
     try { return -not [Console]::IsInputRedirected } catch { return $false }
 }
 
+function Test-ExistingProject([string]$Folder) {
+    # True when the project has its own Playwright test project: a .csproj with a Microsoft.Playwright
+    # package, outside dot folders, bin, obj and node_modules (as install's ExistingProject reads it).
+    foreach ($csproj in Get-ChildItem -LiteralPath $Folder -Filter '*.csproj' -File -Force) {
+        if ([IO.File]::ReadAllText($csproj.FullName) -match 'Include\s*=\s*["'']Microsoft\.Playwright') { return $true }
+    }
+    foreach ($sub in Get-ChildItem -LiteralPath $Folder -Directory -Force) {
+        # Links are not followed: a junction back up would loop forever.
+        if ($sub.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+        if ($sub.Name.StartsWith('.') -or $sub.Name -in @('bin', 'obj', 'node_modules')) { continue }
+        if (Test-ExistingProject $sub.FullName) { return $true }
+    }
+    return $false
+}
+
 # --- where are we? ---
 
 $scriptFolder = $PSScriptRoot
@@ -227,7 +242,14 @@ else {
 }
 
 $projectJson = Join-Path $projectRoot '.harness\project.json'
-if (-not $Framework -and -not (Test-Path -LiteralPath $projectJson)) {
+# Scan only on a first install; afterwards the runner that install records on adoption says it.
+if (Test-Path -LiteralPath $projectJson) {
+    $existingProject = $null -ne (Get-Content -LiteralPath $projectJson -Raw | ConvertFrom-Json).PSObject.Properties['runner']
+}
+else {
+    $existingProject = Test-ExistingProject $projectRoot
+}
+if (-not $Framework -and -not $existingProject -and -not (Test-Path -LiteralPath $projectJson)) {
     if (-not (Test-Interactive)) {
         throw 'This is a first install: pass -Framework nunit, xunit or mstest.'
     }
@@ -287,7 +309,13 @@ if ($conflicts.Count -gt 0) {
 
 Write-Host ''
 Write-Host 'Harness ready. Restart Claude Code in this project so it loads the hooks.'
-if (-not (Test-Path -LiteralPath (Join-Path $projectRoot 'src')) -and -not (Test-Path -LiteralPath (Join-Path $projectRoot 'tests'))) {
+$hasLayout = $null -ne (Get-Content -LiteralPath $projectJson -Raw | ConvertFrom-Json).PSObject.Properties['layout']
+$scaffolded = (Test-Path -LiteralPath (Join-Path $projectRoot 'src')) -or (Test-Path -LiteralPath (Join-Path $projectRoot 'tests'))
+if ($existingProject -and -not $hasLayout -and -not $scaffolded) {
+    Write-Host 'This project already has its own tests. Ask Claude to adopt it (harness-setup): it describes'
+    Write-Host 'where the tests are in .harness/project.json and records the existing findings as a baseline.'
+}
+elseif (-not $existingProject -and -not $scaffolded) {
     $hintFramework = '<framework>'
     $hintName = '<Name>'
     if (Test-Path -LiteralPath $projectJson) {

@@ -93,7 +93,15 @@ Spiked 2026-11-30 on the adoption pilot, demo-csharp `PlaywrightExamples` (bb242
 - **Hooks**, driven with the same JSON that Claude Code sends: post-edit on `Tests/CartTests.cs` gives feedback (exit 2, 34 findings). Pre-shell allows `dotnet test PlaywrightExamples/PlaywrightExamples.csproj --logger trx --results-directory TestResults/pilot-1`; the run fails (1 of 23, the flaky test), post-shell records it, and pre-shell then blocks the same command with `--logger "trx;LogFileName=again.trx"` and a new results folder (`test-rerun-unchanged`).
 - **After the branch review:** a full scan also fails when one written entry holds no C# file (`framework: ["App", "Libb"]` used to check `App` and pass quietly without `Lib`), or when a written `testData` doesn't exist. Folder names match without case, and scans report the real casing, so a layout written as `app` no longer makes the post-edit hook skip `App/…` files.
 - **Regression:** a fresh `scaffold --framework nunit` with no `layout` builds with 0 warnings, checks 12 files with 0 findings, and its test passes.
-- **Still open for iteration 2:** `setup.ps1` still prints the scaffold hint, because the project has no `src/` or `tests/`, and it records `targetFramework` `net10.0` for a net8.0 project.
+- **Still open for iteration 2:** `setup.ps1` still prints the scaffold hint, because the project has no `src/` or `tests/`, and it records `targetFramework` `net10.0` for a net8.0 project. (Closed by iteration 2.)
+
+### Adoption pilot, iteration 2 (adopt install, baseline and backlog)
+
+2026-11-30, a fresh copy of the pilot (bb2428f), harness from `harness/adopt-baseline`.
+
+- **`setup.ps1 -Target <copy>` without `-Framework`:** exit 0. Install prints `Found 1 test project: PlaywrightExamples/PlaywrightExamples.csproj (nunit, net8.0, vstest).` and records those three values. The pilot has no `global.json`, so the runner is `vstest`. Setup prints the adopt hint, not the scaffold command.
+- **After `layout`** (the iteration 1 layout; the pilot has no test data folder, so no `testData`): a re-run prints neither hint. Writing `"testData": "PlaywrightExamples/resources/testData"` stops the scan with exit 2, because that folder doesn't exist.
+- **Baseline:** `check-conventions` gives 154 failures and 26 warnings (exit 1), the same as in iteration 1. None comes from a rule that can't be baselined, so `--write-baseline` records all 180 and writes `.harness/migration.md`: 7 rules, from `no-locator-in-test` (83 in 5 files) to `no-navigation-in-test` (3). Then `check-conventions` exits 0 with `0 failures, 0 warnings, 180 legacy`.
 
 ## Output that `hook post-shell` and `ci-summary` must parse
 

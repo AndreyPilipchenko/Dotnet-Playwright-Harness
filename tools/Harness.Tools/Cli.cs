@@ -148,6 +148,14 @@ internal static class Cli
                 values.GetValueOrDefault("--name"),
                 values.GetValueOrDefault("--target-framework"),
                 template));
+            if (result.Adopted is { } found)
+            {
+                var project = JsonNode.Parse(File.ReadAllText(result.ProjectJson))!;
+                stdout.WriteLine(
+                    $"Found {found.Projects.Count} test project{(found.Projects.Count == 1 ? string.Empty : "s")}: {string.Join(", ", found.Projects)} " +
+                    $"({project["framework"]}, {project["targetFramework"]}, {project["runner"]}).");
+            }
+
             stdout.WriteLine($"Project settings: {result.ProjectJson}");
             stdout.WriteLine($"Hooks: {result.HarnessHandlers} harness hooks merged into {result.Settings} ({result.UserHandlers} of your own kept).");
             stdout.WriteLine(result.ClaudeMd switch

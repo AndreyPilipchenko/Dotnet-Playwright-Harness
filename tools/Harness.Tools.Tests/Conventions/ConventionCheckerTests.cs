@@ -75,6 +75,79 @@ public class ConventionCheckerTests
         Assert.Throws<ConventionException>(() => ConventionChecker.WriteBaseline(host.Root.Path, host.Check()));
     }
 
+    // ── backlog (.harness/migration.md) ──────────────────────────────────
+
+    private static string Backlog(ConventionHost host) => File.ReadAllText(host.Root.Combine(".harness", "migration.md"));
+
+    [Fact]
+    public void Baseline_WritesTheBacklog_ByRule_MostFindingsFirst()
+    {
+        using var host = new ConventionHost().Write(PagePath,
+            "class LoginPage\n{\n    async Task XAsync()\n    {\n        await Task.Delay(100);\n        await Task.Delay(200);\n    }\n\n    async Task Y()\n    {\n    }\n}");
+        var report = host.Check();
+        var byRule = report.Findings.GroupBy(f => f.Rule).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).ToList();
+        Assert.True(byRule.Count >= 2, "the fixture should hit two rules");
+
+        ConventionChecker.WriteBaseline(host.Root.Path, report);
+
+        var text = Backlog(host);
+        var rows = byRule.Select(g => text.IndexOf($"| `{g.Key}` |", StringComparison.Ordinal)).ToList();
+        Assert.All(rows, i => Assert.True(i >= 0));
+        Assert.Equal(rows.Order(), rows);
+        Assert.Contains("| `no-hard-wait` | FAIL | 2 | 1 |", text, StringComparison.Ordinal);
+        Assert.Contains("## no-hard-wait (2)", text, StringComparison.Ordinal);
+        Assert.Contains(ConventionRules.ById("no-hard-wait").Why, text, StringComparison.Ordinal);
+        Assert.Contains($"- `{PagePath}:5`", text, StringComparison.Ordinal);
+        Assert.Contains($"- `{PagePath}:6`", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Baseline_WithNoFindings_WritesABacklogThatSaysSo()
+    {
+        using var host = new ConventionHost().Write(PagePath, "class LoginPage\n{\n}");
+        var report = host.Check();
+        Assert.Empty(report.Findings);
+
+        ConventionChecker.WriteBaseline(host.Root.Path, report);
+
+        Assert.Contains("No legacy findings.", Backlog(host), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Baseline_Rerun_RewritesTheBacklog()
+    {
+        using var host = new ConventionHost().Write(PagePath, WithWait(string.Empty));
+        ConventionChecker.WriteBaseline(host.Root.Path, host.Check());
+        host.Write(PagePath, "class LoginPage\n{\n}");
+
+        ConventionChecker.WriteBaseline(host.Root.Path, host.Check());
+
+        Assert.DoesNotContain("no-hard-wait", Backlog(host), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Baseline_Refused_WritesNoBacklog()
+    {
+        var strong = "ABC123abc456" + "def789ghijklmnop=";
+        using var host = new ConventionHost().Write(PagePath, "class LoginPage\n{\n    private const string Password = \"" + strong + "\";\n}");
+
+        Assert.Throws<ConventionException>(() => ConventionChecker.WriteBaseline(host.Root.Path, host.Check()));
+
+        Assert.False(File.Exists(host.Root.Combine(".harness", "migration.md")));
+        Assert.False(File.Exists(host.Root.Combine(".harness", "conventions-baseline.json")));
+    }
+
+    [Fact]
+    public void Cli_WriteBaseline_NamesTheBacklog()
+    {
+        using var host = new ConventionHost().Write(PagePath, WithWait(string.Empty));
+
+        var (code, output, _) = Cli("--root", host.Root.Path, "--write-baseline");
+
+        Assert.Equal(0, code);
+        Assert.Contains("migration.md", output, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Baseline_RefusesAPartialScan()
     {

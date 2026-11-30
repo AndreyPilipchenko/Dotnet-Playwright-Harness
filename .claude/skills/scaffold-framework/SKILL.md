@@ -18,6 +18,7 @@ verified by spike.
 - The harness is installed: `.harness/tools/bin/Harness.Tools.dll` and `.harness/project.json` exist. If not, ask the user to run `.harness/setup.ps1` (or the harness's `scripts/setup.ps1 -Target <project>`), then restart Claude Code.
 - `.harness/project.json` names the framework (`nunit`, `xunit` or `mstest`) and the project name. Confirm both with the user before you scaffold; changing the framework later means porting every test.
 - No `src/` or `tests/` folder exists yet. `scaffold` never overwrites a file, and stops before writing anything if one exists.
+- The project has no Playwright tests of its own. If it has, don't scaffold: adopt it instead (harness-setup, [Adopt an existing project](../harness-setup/references/playbook.md#adopt-an-existing-project)).
 
 ## Steps (details in the playbook)
 
