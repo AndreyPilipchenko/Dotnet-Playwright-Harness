@@ -230,6 +230,88 @@ public class ConventionRuleTests
         Assert.DoesNotContain(host.FindingsFor(PagePath), f => f.Rule == "anatomy-spacing");
     }
 
+    private const string NUnitCsproj = "<Project>\n  <ItemGroup>\n    <PackageReference Include=\"NUnit\" />\n  </ItemGroup>\n</Project>";
+
+    [Fact]
+    public void LayerBoundary_CsprojUnderATestsPattern_IsNotReported()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project.json", """{ "layout": { "framework": ["App"], "tests": ["App"] } }""")
+            .Write("App/CartTests.cs", "public class CartTests { }")
+            .Write("App/App.csproj", NUnitCsproj);
+
+        Assert.DoesNotContain(host.Check().Findings, f => f.Rule == "layer-boundary");
+    }
+
+    [Fact]
+    public void LayerBoundary_CsprojWhoseFolderHoldsTheTests_IsNotReported()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project.json", """{ "layout": { "framework": ["App"], "tests": ["App/Tests"] } }""")
+            .Write("App/TestBase.cs", "public abstract class TestBase { }")
+            .Write("App/Tests/CartTests.cs", "public class CartTests : TestBase { }")
+            .Write("App/App.csproj", NUnitCsproj);
+
+        Assert.DoesNotContain(host.Check().Findings, f => f.Rule == "layer-boundary");
+    }
+
+    [Fact]
+    public void LayerBoundary_CsprojUnderAFrameworkPattern_IsReported()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project.json", """{ "layout": { "framework": ["lib"], "tests": ["e2e"] } }""")
+            .Write("lib/Core/LoginPage.cs", "class LoginPage { }")
+            .Write("e2e/LoginTests.cs", "public class LoginTests { }")
+            .Write("lib/Core/Core.csproj", NUnitCsproj);
+
+        var finding = Assert.Single(host.Check().Findings, f => f.Rule == "layer-boundary");
+        Assert.Equal("lib/Core/Core.csproj", finding.File);
+    }
+
+    [Fact]
+    public void SecretInTestData_ReadsTheLayoutFolder()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project.json", """{ "layout": { "testData": "App/data" } }""")
+            .Write(PagePath, "class LoginPage { }")
+            .Write("App/data/LoginTestData.json", """{ "password": "Pa55word!" }""");
+
+        Assert.Equal("App/data/LoginTestData.json", Assert.Single(host.Check().Findings, f => f.Rule == "secret-in-test-data").File);
+    }
+
+    [Fact]
+    public void TestDataFolder_InKebabCase_IsLookedForNextToTheLayoutFolder()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project.json", """{ "layout": { "testData": "App/resources/testData" } }""")
+            .Write(PagePath, "class LoginPage { }")
+            .Write("App/resources/testData/LoginTestData.json", "{}")
+            .Write("App/resources/test-data/x.json", "{}");
+
+        Assert.Equal("App/resources/test-data", Assert.Single(host.Check().Findings, f => f.Rule == "test-data-folder").File);
+    }
+
+    [Fact]
+    public void TestDataPairing_LooksInTheLayoutFolder()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project.json", """{ "layout": { "testData": "App/data" } }""")
+            .Write(TestPath, "public class LoginTests\n{\n    [Test]\n    public Task LogsInAsync() => Task.CompletedTask;\n}")
+            .Write("App/data/LoginTestData.json", "{}");
+
+        Assert.DoesNotContain(host.FindingsFor(TestPath), f => f.Rule == "test-data-pairing");
+    }
+
+    [Fact]
+    public void TestBaseClass_UsesTheLayoutTestFolder()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project.json", """{ "layout": { "tests": ["e2e"] } }""")
+            .Write("e2e/Api/UsersTests.cs", "public class UsersTests : PageTest\n{\n}");
+
+        Assert.Contains(host.FindingsFor("e2e/Api/UsersTests.cs"), f => f.Rule == "test-base-class");
+    }
+
     [Fact]
     public void LayerBoundary_RejectsATestFrameworkPackage_InAFrameworkProject()
     {

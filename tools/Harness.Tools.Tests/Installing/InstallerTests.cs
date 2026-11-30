@@ -81,6 +81,35 @@ public class InstallerTests
     }
 
     [Fact]
+    public void Rerun_KeepsLayoutAndRunner()
+    {
+        using var root = new TempDir();
+        root.Write(".harness/project.json", """{ "framework": "nunit", "name": "Acme.Shop", "layout": { "framework": ["App"], "tests": ["App/Tests"], "testData": "App/data" }, "runner": "vstest" }""");
+
+        Install(root, framework: null, name: null);
+
+        var project = Project(root);
+        Assert.Equal("""{"framework":["App"],"tests":["App/Tests"],"testData":"App/data"}""", project["layout"]!.ToJsonString());
+        Assert.Equal("vstest", project["runner"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("""{ "framework": "nunit", "layout": { "tests": ["../x"] } }""", "../x")]
+    [InlineData("""{ "framework": "nunit", "runner": "nunit-console" }""", "vstest")]
+    [InlineData("""{ "framework": "nunit", "runner": 1 }""", "mtp")]
+    public void InvalidLayoutOrRunner_IsRefused_AndNothingIsWritten(string projectJson, string named)
+    {
+        using var root = new TempDir();
+        root.Write(".harness/project.json", projectJson);
+
+        var ex = Assert.Throws<InstallException>(() => Install(root, framework: null));
+
+        Assert.Contains(named, ex.Message, StringComparison.Ordinal);
+        Assert.Equal(projectJson, File.ReadAllText(root.Combine(".harness", "project.json")));
+        Assert.False(File.Exists(root.Combine(".claude", "settings.json")));
+    }
+
+    [Fact]
     public void ChangingTheFramework_OfAnInstalledProject_IsRefused()
     {
         using var root = new TempDir();

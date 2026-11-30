@@ -16,7 +16,7 @@ internal static partial class TestRuns
     /// <summary>
     /// A stable hash of each <c>dotnet test</c> part of a command, in order. Whitespace, output
     /// redirection, anything chained or piped around it, and options that don't change which tests
-    /// run (<c>--results-directory</c>, <c>--report-trx</c>, <c>--no-build</c>, <c>--no-restore</c>)
+    /// run (<c>--results-directory</c>, <c>--report-trx</c>, the VSTest <c>--logger</c>, <c>--no-build</c>, <c>--no-restore</c>)
     /// are ignored, so a new results folder does not make a failed run look new.
     /// </summary>
     public static IReadOnlyList<string> Fingerprints(string command) => Fingerprints(command, null, null);
@@ -54,7 +54,7 @@ internal static partial class TestRuns
             }
 
             var text = Redirection().Replace(match.Value, string.Empty);
-            text = ResultsDirectory().Replace(text, string.Empty);
+            text = ReportOption().Replace(text, string.Empty);
             text = SelectionNeutralFlag().Replace(text, string.Empty);
             text = Whitespace().Replace(text, " ").Trim() + settings;
             var hash = SHA256.HashData(Encoding.UTF8.GetBytes(text));
@@ -128,8 +128,9 @@ internal static partial class TestRuns
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();
 
-    [GeneratedRegex("""\s--results-directory(?:=|\s+)(?:"[^"]*"|'[^']*'|\S+)""", RegexOptions.IgnoreCase)]
-    private static partial Regex ResultsDirectory();
+    // --results-directory, and the VSTest --logger (-l) with its value after a space, '=' or ':'.
+    [GeneratedRegex("""\s(?:--results-directory|--logger|-l)(?:[=:]|\s+)(?:"[^"]*"|'[^']*'|\S+)""", RegexOptions.IgnoreCase)]
+    private static partial Regex ReportOption();
 
     [GeneratedRegex(@"\s--(?:report-trx|no-build|no-restore)(?=\s|$)", RegexOptions.IgnoreCase)]
     private static partial Regex SelectionNeutralFlag();

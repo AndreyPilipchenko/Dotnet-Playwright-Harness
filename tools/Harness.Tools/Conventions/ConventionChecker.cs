@@ -26,15 +26,15 @@ internal static class ConventionChecker
         var context = LoadContext(root);
         var fullScan = files is null && changedSince is null;
 
-        var targets = files is not null ? Explicit(root, files)
-            : changedSince is not null ? Changed(root, changedSince)
-            : Everything(root);
+        var targets = files is not null ? Explicit(root, files, context.Layers)
+            : changedSince is not null ? Changed(root, changedSince, context.Layers)
+            : Everything(root, context.Layers);
 
         var findings = new List<Finding>();
         var applications = 0;
         foreach (var relative in targets)
         {
-            var layer = LayerMap.Of(relative);
+            var layer = context.Layers.Of(relative);
             var source = new SourceFile(relative, layer, File.ReadAllText(Path.Combine(root, relative)));
             foreach (var rule in ConventionRules.All.Where(r => r.AppliesTo(layer)))
             {
@@ -106,7 +106,7 @@ internal static class ConventionChecker
 
     // ── scope ────────────────────────────────────────────────────────────
 
-    private static List<string> Explicit(string root, IReadOnlyList<string> files)
+    private static List<string> Explicit(string root, IReadOnlyList<string> files, LayerMap layers)
     {
         if (files.Count == 0)
         {
@@ -123,9 +123,9 @@ internal static class ConventionChecker
                 throw new ConventionException($"'{file}' is outside the project root {root}.");
             }
 
-            if (LayerMap.Of(relative) == Layer.None)
+            if (layers.Of(relative) == Layer.None)
             {
-                throw new ConventionException($"'{relative}' is not a checked C# file (only .cs files under src/ or tests/, outside bin/ and obj/).");
+                throw new ConventionException($"'{relative}' is not a checked C# file (only .cs files under {layers.Describe()}, outside bin/ and obj/).");
             }
 
             if (!File.Exists(full))
@@ -139,30 +139,25 @@ internal static class ConventionChecker
         return [.. result.Distinct(StringComparer.Ordinal)];
     }
 
-    private static List<string> Everything(string root)
+    private static List<string> Everything(string root, LayerMap layers)
     {
-        var result = new List<string>();
-        foreach (var top in new[] { "src", "tests" })
-        {
-            var folder = Path.Combine(root, top);
-            if (Directory.Exists(folder))
-            {
-                result.AddRange(Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories)
-                    .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
-                    .Where(f => LayerMap.Of(f) != Layer.None));
-            }
-        }
-
+        var result = layers.Files(root, "*.cs").Where(f => layers.Of(f) != Layer.None).ToList();
         if (result.Count == 0)
         {
-            throw new ConventionException($"Found no C# files under src/ or tests/ in {root}. Nothing was checked; pass --root <project root>.");
+            throw new ConventionException($"Found no C# files under {layers.Describe()} in {root}. Nothing was checked; pass --root <project root>, or fix \"layout\" in .harness/project.json.");
         }
 
-        result.Sort(StringComparer.Ordinal);
+        // A typo in one entry would otherwise leave that folder unchecked while the rest passes.
+        var unmatched = layers.Unmatched(root, result);
+        if (unmatched.Count > 0)
+        {
+            throw new ConventionException($"\"layout\" in .harness/project.json names {string.Join(", ", unmatched)}, which holds no C# file (or, for testData, doesn't exist). Fix the entry or remove it; nothing was checked.");
+        }
+
         return result;
     }
 
-    private static List<string> Changed(string root, string baseRef)
+    private static List<string> Changed(string root, string baseRef, LayerMap layers)
     {
         var mergeBase = Git(root, "merge-base", baseRef, "HEAD").Trim();
         var changed = Git(root, "-c", "core.quotepath=off", "diff", "--name-only", "--relative", "--diff-filter=ACMR", mergeBase)
@@ -170,7 +165,7 @@ internal static class ConventionChecker
 
         return [.. changed.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(f => f.Replace('\\', '/'))
-            .Where(f => LayerMap.Of(f) != Layer.None && File.Exists(Path.Combine(root, f)))
+            .Where(f => layers.Of(f) != Layer.None && File.Exists(Path.Combine(root, f)))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)];
     }
@@ -215,7 +210,7 @@ internal static class ConventionChecker
         var path = Path.Combine(root, ".harness", "project.json");
         if (!File.Exists(path))
         {
-            return new RuleContext(root, null, ConventionRules.DefaultCategories);
+            return new RuleContext(root, null, ConventionRules.DefaultCategories, LayerMap.Default);
         }
 
         try
@@ -223,7 +218,7 @@ internal static class ConventionChecker
             var json = JsonNode.Parse(File.ReadAllText(path));
             var framework = json?["framework"]?.GetValue<string>();
             var categories = json?["conventions"]?["categories"]?.AsArray().Select(c => c!.GetValue<string>()).ToList();
-            return new RuleContext(root, framework, categories is { Count: > 0 } ? categories : ConventionRules.DefaultCategories);
+            return new RuleContext(root, framework, categories is { Count: > 0 } ? categories : ConventionRules.DefaultCategories, LayerMap.Parse(json?["layout"]));
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or NullReferenceException)
         {

@@ -135,17 +135,12 @@ internal static class TraceabilityChecker
     private static (List<TestLink> Links, int Files) ReadTestLinks(string root)
     {
         var links = new List<TestLink>();
-        var tests = Path.Combine(root, "tests");
-        if (!Directory.Exists(tests))
-        {
-            return (links, 0);
-        }
-
+        var layers = LayerMap.Load(root);
         var files = 0;
-        foreach (var path in Directory.GetFiles(tests, "*.cs", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        foreach (var relative in layers.Files(root, "*.cs"))
         {
-            var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
-            var layer = LayerMap.Of(relative);
+            var path = Path.Combine(root, relative);
+            var layer = layers.Of(relative);
             if (layer is not (Layer.Tests or Layer.Setup))
             {
                 continue;

@@ -44,7 +44,7 @@ internal static class HookModes
             {
                 return Deny(input, "test-rerun-unchanged", ShellText.Shape(command),
                     "this dotnet test command already failed and nothing has been edited since " +
-                    "(a new --results-directory, --report-trx, --no-build or --no-restore doesn't make it a different run). " +
+                    "(a new --results-directory, --report-trx, --logger, --no-build or --no-restore doesn't make it a different run). " +
                     "Fix the code or data, or classify the failure (script defect, product defect or environment) " +
                     "instead of rerunning it unchanged. To rerun on purpose, for example for a suspected flaky test, " +
                     "change the command, such as adding a filter for that one test");
@@ -114,14 +114,14 @@ internal static class HookModes
         var root = input.Context.ProjectRoot;
         var full = Path.GetFullPath(Path.Combine(root, path));
         var relative = Path.GetRelativePath(root, full).Replace('\\', '/');
-        if (LayerMap.Of(relative) == Layer.None || !File.Exists(full))
-        {
-            return HookDecision.Allow;
-        }
-
         ConventionReport report;
         try
         {
+            if (LayerMap.Load(root).Of(relative) == Layer.None || !File.Exists(full))
+            {
+                return HookDecision.Allow;
+            }
+
             report = ConventionChecker.Run(root, [relative]);
         }
         catch (ConventionException)

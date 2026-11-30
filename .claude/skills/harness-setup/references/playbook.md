@@ -107,6 +107,17 @@ The steps are in [signed-in sessions](../../utility-classes/references/signed-in
 - **Browser:** `BROWSER` (`chromium`, `firefox` or `webkit`) and `HEADED=1`. Install it once after a build: `tests/<Name>.Tests/bin/Debug/<tfm>/playwright.ps1 install chromium` (or `firefox`, `webkit`; add `--with-deps` on Linux). Which browsers CI runs nightly is asked when the workflows are generated (ci-pipeline).
 - **Page observation:** automate-test and execute-test copy `cli.config.json` with the app's origin when they need it. Nothing to do here.
 - **Jira, Xray and Confluence (optional):** the variables `ATLASSIAN_SITE`, `ATLASSIAN_EMAIL` and `ATLASSIAN_API_TOKEN`, plus `XRAY_CLIENT_ID` and `XRAY_CLIENT_SECRET` for Xray, and an `atlassian` section in `.harness/project.json` (atlassian).
+- **A project with its own layout:** when the tests don't sit in `src/<Name>.Framework` and `tests/<Name>.Tests`, describe where they are in `.harness/project.json`, then re-run `.harness/setup.ps1`, whose install step checks the section:
+  ```json
+  "layout": {
+    "framework": ["PlaywrightExamples"],
+    "tests": ["PlaywrightExamples/Tests"],
+    "setup": ["PlaywrightExamples/TestBase.cs"],
+    "testData": "PlaywrightExamples/resources/testData"
+  },
+  "runner": "vstest"
+  ```
+  Each entry is a project-relative folder, and a `*` segment matches one folder name. `setup` also takes single files: the base test class and run-once hooks, which the scaffolded layout keeps in `Setup/`. A file belongs to the longest entry that holds it. Missing keys keep the defaults (`src/*`, `tests/*`, no `setup`, `resources/testData`). `runner` is `mtp` (the default) or `vstest`, for a project that uses `Microsoft.NET.Test.Sdk` with a test adapter. Then run `Harness.Tools.dll check-conventions` once. It fails when an entry you wrote holds no C# file, or when the `testData` you wrote doesn't exist, so a typo can't leave a folder unchecked. Folder names match without case.
 - **Chaos tests (optional):** never installed by setup. chaos-testing offers the layer when the user asks for chaos or resilience testing, and installs nothing without a yes.
 
 ## 4. Check readiness
@@ -120,7 +131,7 @@ not a failure.
 | The tool is built | `.harness/tools/bin/Harness.Tools.dll` exists | hooks, checks. If not: `.harness/setup.ps1` |
 | Project settings | `.harness/project.json` exists | scaffold, skills |
 | Hooks are merged | `.claude/settings.json` mentions `Harness.Tools.dll` | safety rules |
-| Framework exists | `src/` and `tests/` exist | everything after scaffold |
+| Framework exists | `src/` and `tests/` exist, or the folders in `layout` | everything after scaffold |
 | `BASE_URL` | `$env:BASE_URL` is set | tests against an application |
 | `API_URL` (optional) | `$env:API_URL` is set | API tests when the API has its own origin |
 | GitHub CLI (optional) | `gh auth status` | CI and pull-request skills |

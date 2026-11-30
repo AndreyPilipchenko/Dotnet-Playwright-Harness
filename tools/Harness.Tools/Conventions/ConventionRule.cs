@@ -4,7 +4,7 @@ namespace Harness.Tools.Conventions;
 internal sealed record RuleHit(int Line, string? Excerpt = null, Severity? Severity = null);
 
 /// <summary>What the rules may know about the project besides the file in hand.</summary>
-internal sealed record RuleContext(string Root, string? Framework, IReadOnlyList<string> Categories);
+internal sealed record RuleContext(string Root, string? Framework, IReadOnlyList<string> Categories, LayerMap Layers);
 
 internal delegate IEnumerable<RuleHit> FileCheck(SourceFile file, RuleContext context);
 

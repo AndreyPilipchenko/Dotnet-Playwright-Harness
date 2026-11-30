@@ -9,6 +9,10 @@ Every run leaves TRX in its own results folder, `TestResults/<label>/`. The othe
 from that folder and from `docs/qa/`. A report says what happened; the exit code of the test run
 gives the verdict, so read [the exit codes](../run-tests/SKILL.md) first.
 
+In a project with `"runner": "vstest"`, `--logger trx --results-directory TestResults/<label>` writes the TRX
+there (named `<user>_<machine>_<timestamp>_<tfm>.trx`, or the `LogFileName` you give). The commands below
+read it the same way.
+
 All commands start with `dotnet .harness/tools/bin/Harness.Tools.dll`.
 
 | You want | Command | Exit |
