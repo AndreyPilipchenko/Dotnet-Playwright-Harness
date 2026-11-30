@@ -241,6 +241,134 @@ public class ConventionCheckerTests
         Assert.True(report.FileCount >= 4);
     }
 
+    // ── layout from project.json ─────────────────────────────────────────
+
+    private const string PilotLayout =
+        """{ "framework": "nunit", "layout": { "framework": ["App"], "tests": ["App/Tests"] } }""";
+
+    [Fact]
+    public void FullScan_WithLayout_ChecksFilesOutsideSrcAndTests()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project.json", PilotLayout)
+            .Write("App/TestBase.cs", "public abstract class TestBase\n{\n}")
+            .Write("App/Tests/CartTests.cs", "public class CartTests : TestBase\n{\n    void X()\n    {\n        Thread.Sleep(100);\n    }\n}");
+
+        var report = host.Check();
+
+        Assert.Equal(2, report.FileCount);
+        Assert.Contains(report.Findings, f => f.Rule == "no-hard-wait" && f.File == "App/Tests/CartTests.cs");
+    }
+
+    [Fact]
+    public void FullScan_LayoutMatchingNothing_Throws()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project.json", """{ "layout": { "framework": ["Ap"], "tests": ["Ap/Tests"] } }""")
+            .Write("App/Tests/CartTests.cs", "public class CartTests\n{\n}");
+
+        var ex = Assert.Throws<ConventionException>(() => host.Check());
+
+        Assert.Contains("Ap, Ap/Tests", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FullScan_OneLayoutEntryMatchingNothing_ThrowsNamingIt()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project.json", """{ "layout": { "framework": ["App", "Libb"], "tests": ["App/Tests"] } }""")
+            .Write("App/Tests/CartTests.cs", "public class CartTests\n{\n}")
+            .Write("Lib/Helper.cs", "class Helper { }");
+
+        var ex = Assert.Throws<ConventionException>(() => host.Check());
+
+        Assert.Contains("Libb", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("App/Tests", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FullScan_DefaultedKeysMayMatchNothing()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project.json", """{ "layout": { "tests": ["App/Tests"] } }""")
+            .Write("App/Tests/CartTests.cs", "public class CartTests\n{\n}");
+
+        Assert.Equal(1, host.Check().FileCount);
+    }
+
+    [Fact]
+    public void FullScan_ExplicitTestDataFolderMissing_Throws()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project.json", """{ "layout": { "tests": ["App/Tests"], "testData": "App/dta" } }""")
+            .Write("App/Tests/CartTests.cs", "public class CartTests\n{\n}");
+
+        var ex = Assert.Throws<ConventionException>(() => host.Check());
+
+        Assert.Contains("App/dta", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Layout_WithOtherCasing_ChecksTheFileTheHookAndFullScanAgreeOn()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project.json", """{ "layout": { "tests": ["app/tests"] } }""")
+            .Write("App/Tests/CartTests.cs", "public class CartTests\n{\n    void X()\n    {\n        Thread.Sleep(100);\n    }\n}");
+
+        Assert.Contains(host.Check().Findings, f => f.Rule == "no-hard-wait" && f.File == "App/Tests/CartTests.cs");
+        Assert.Contains(host.FindingsFor("App/Tests/CartTests.cs"), f => f.Rule == "no-hard-wait");
+    }
+
+    [Fact]
+    public void Run_InvalidLayout_Throws()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project.json", """{ "layout": { "tests": ["../x"] } }""")
+            .Write(PagePath, "class LoginPage { }");
+
+        var ex = Assert.Throws<ConventionException>(() => host.Check());
+
+        Assert.Contains("../x", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ExplicitFile_OutsideLayout_ThrowsNamingLayout()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project.json", PilotLayout)
+            .Write("Other/A.cs", "class A { }");
+
+        var ex = Assert.Throws<ConventionException>(() => host.Check("Other/A.cs"));
+
+        Assert.Contains("App, App/Tests", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PostEdit_FileInLayoutTests_GivesFeedback()
+    {
+        using var hooks = new HookTestHost();
+        hooks.Root.Write(".harness/project.json", PilotLayout);
+        hooks.Root.Write("App/Tests/CartTests.cs", "public class CartTests\n{\n    void X()\n    {\n        Thread.Sleep(100);\n    }\n}");
+
+        var r = hooks.AfterEdit("App/Tests/CartTests.cs");
+
+        Assert.Equal(2, r.Code);
+        Assert.Contains("no-hard-wait", r.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PostEdit_InvalidLayout_AllowsSilently()
+    {
+        using var hooks = new HookTestHost();
+        hooks.Root.Write(".harness/project.json", """{ "layout": { "tests": ["../x"] } }""");
+        hooks.Root.Write(PagePath, WithWait(string.Empty));
+
+        var r = hooks.AfterEdit(PagePath);
+
+        Assert.Equal(0, r.Code);
+        Assert.Equal(string.Empty, r.Out);
+    }
+
     // ── post-edit hook ───────────────────────────────────────────────────
 
     [Fact]

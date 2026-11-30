@@ -35,6 +35,27 @@ public class TestRunsTests
     }
 
     [Theory]
+    [InlineData("dotnet test App/App.csproj --logger trx")]
+    [InlineData("dotnet test App/App.csproj --logger \"trx;LogFileName=run.trx\"")]
+    [InlineData("dotnet test App/App.csproj --logger 'trx;LogFileName=run 2.trx' --results-directory out")]
+    [InlineData("dotnet test App/App.csproj --logger:trx")]
+    [InlineData("dotnet test App/App.csproj --logger=trx")]
+    [InlineData("dotnet test App/App.csproj -l trx")]
+    [InlineData("dotnet test App/App.csproj --logger trx --logger \"console;verbosity=detailed\"")]
+    public void VsTestLoggers_KeepTheFingerprint(string command)
+    {
+        Assert.Equal(TestRuns.Fingerprint("dotnet test App/App.csproj"), TestRuns.Fingerprint(command));
+    }
+
+    [Fact]
+    public void VsTestLogger_DoesNotHideAFilterChange()
+    {
+        Assert.NotEqual(
+            TestRuns.Fingerprint("dotnet test App/App.csproj --logger trx"),
+            TestRuns.Fingerprint("dotnet test App/App.csproj --logger trx --filter \"TestCategory=smoke\""));
+    }
+
+    [Theory]
     [InlineData("$env:BROWSER='firefox'; dotnet test --project tests/A/A.csproj")]
     [InlineData("$env:HEADED = \"1\"; dotnet test --project tests/A/A.csproj")]
     [InlineData("BROWSER=webkit dotnet test --project tests/A/A.csproj")]

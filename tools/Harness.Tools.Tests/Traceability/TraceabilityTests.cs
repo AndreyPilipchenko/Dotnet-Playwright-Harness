@@ -78,6 +78,25 @@ public class TraceabilityTests
     }
 
     [Fact]
+    public void TestLinks_AreReadFromTheLayoutTestsFolders()
+    {
+        using var dir = Project(tests: "public class Unrelated { }\n");
+        dir.Write(".harness/project.json", """{ "layout": { "tests": ["e2e"] } }""");
+        dir.Write("e2e/Ui/OrdersTests.cs", Tests("smoke", "tc:TC-001"));
+
+        Assert.Empty(Check(dir));
+    }
+
+    [Fact]
+    public void InvalidLayout_IsAnError()
+    {
+        using var dir = Project();
+        dir.Write(".harness/project.json", """{ "layout": { "tests": ["../x"] } }""");
+
+        Assert.Throws<Harness.Tools.Conventions.ConventionException>(() => Check(dir));
+    }
+
+    [Fact]
     public void AutomatedCaseWithoutATest_IsReported()
     {
         using var dir = Project(tests: Tests("smoke"));

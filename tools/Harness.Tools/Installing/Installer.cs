@@ -60,6 +60,20 @@ internal static partial class Installer
             throw new InstallException(ex.Message);
         }
 
+        try
+        {
+            Conventions.LayerMap.Parse(project["layout"]);
+        }
+        catch (Conventions.ConventionException ex)
+        {
+            throw new InstallException(ex.Message);
+        }
+
+        if (project["runner"] is { } runner && !(runner is JsonValue value && value.TryGetValue<string>(out var text) && text is "mtp" or "vstest"))
+        {
+            throw new InstallException($".harness/project.json has \"runner\": {runner.ToJsonString()}. Use \"mtp\" (the default) or \"vstest\".");
+        }
+
         var template = ReadObject(options.SettingsTemplate)
             ?? throw new InstallException($"The harness settings template {options.SettingsTemplate} does not exist.");
         var settings = ReadObject(settingsPath) ?? [];

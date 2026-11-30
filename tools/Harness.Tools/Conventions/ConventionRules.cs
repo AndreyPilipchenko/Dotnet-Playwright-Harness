@@ -372,7 +372,7 @@ internal static partial class ConventionRules
     private static IEnumerable<RuleHit> TestDataPairing(SourceFile f, RuleContext context)
     {
         var testClass = f.TestClasses.FirstOrDefault();
-        if (testClass is null || System.IO.File.Exists(Path.Combine(context.Root, "resources", "testData", f.Feature + "TestData.json")))
+        if (testClass is null || System.IO.File.Exists(Path.Combine(context.Root, context.Layers.TestDataFolder, f.Feature + "TestData.json")))
         {
             return [];
         }
@@ -560,9 +560,9 @@ internal static partial class ConventionRules
         }
     }
 
-    private static IEnumerable<RuleHit> TestBaseClass(SourceFile f, RuleContext _)
+    private static IEnumerable<RuleHit> TestBaseClass(SourceFile f, RuleContext context)
     {
-        string[]? wrong = LayerMap.TestFolder(f.RelativePath) switch
+        string[]? wrong = context.Layers.TestFolder(f.RelativePath) switch
         {
             "Api" => BrowserBases,
             "Ui" => BrowserlessBases,
@@ -609,7 +609,7 @@ internal static partial class ConventionRules
     private static List<Finding> SecretInTestData(ConventionRule rule, RuleContext context)
     {
         var findings = new List<Finding>();
-        var folder = Path.Combine(context.Root, "resources", "testData");
+        var folder = Path.Combine(context.Root, context.Layers.TestDataFolder);
         if (!Directory.Exists(folder))
         {
             return findings;
@@ -654,29 +654,26 @@ internal static partial class ConventionRules
 
     private static IEnumerable<Finding> TestDataFolder(ConventionRule rule, RuleContext context)
     {
-        if (Directory.Exists(Path.Combine(context.Root, "resources", "test-data")))
+        // The kebab-case sibling of the test data folder: resources/test-data next to resources/testData.
+        var parent = Path.GetDirectoryName(context.Layers.TestDataFolder)?.Replace('\\', '/');
+        var kebab = string.IsNullOrEmpty(parent) ? "test-data" : parent + "/test-data";
+        if (Directory.Exists(Path.Combine(context.Root, kebab)))
         {
-            yield return new Finding(rule.Id, rule.Severity, "resources/test-data", 1, rule.Why, "resources/test-data/");
+            yield return new Finding(rule.Id, rule.Severity, kebab, 1, rule.Why, kebab + "/");
         }
     }
 
     private static IEnumerable<Finding> TestPackagesInFrameworkProjects(ConventionRule rule, RuleContext context)
     {
-        var src = Path.Combine(context.Root, "src");
-        if (!Directory.Exists(src))
+        foreach (var relative in context.Layers.Files(context.Root, "*.csproj"))
         {
-            yield break;
-        }
-
-        foreach (var project in Directory.EnumerateFiles(src, "*.csproj", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
-        {
-            var relative = Path.GetRelativePath(context.Root, project).Replace('\\', '/');
-            if (LayerMap.IsBuildOutput(relative))
+            if (LayerMap.IsBuildOutput(relative) || !context.Layers.IsUnderFramework(relative)
+                || context.Layers.HoldsTests(Path.GetDirectoryName(relative) ?? string.Empty))
             {
                 continue;
             }
 
-            var lines = System.IO.File.ReadAllLines(project);
+            var lines = System.IO.File.ReadAllLines(Path.Combine(context.Root, relative));
             for (var i = 0; i < lines.Length; i++)
             {
                 var reference = PackageReference().Match(lines[i]);

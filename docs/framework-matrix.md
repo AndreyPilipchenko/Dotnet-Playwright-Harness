@@ -59,6 +59,42 @@ Notes:
 - `--report-trx` needs `Microsoft.Testing.Extensions.TrxReport`. Without it, xUnit only offers `--report-xunit-trx`, and `--report-trx` fails with exit code 5.
 - A positional project path is a VSTest-mode form. In MTP mode, use `--project`.
 
+## Commands (VSTest, adopted projects)
+
+Spiked 2026-11-30 on the adoption pilot, demo-csharp `PlaywrightExamples` (bb2428f): NUnit 4.6.1, NUnit3TestAdapter 6.2.0, Microsoft.NET.Test.Sdk 18.8.1, Microsoft.Playwright.NUnit 1.61.0, net8.0, SDK 10.0.403 on Windows. A project is VSTest when `"runner": "vstest"` is in `.harness/project.json`.
+
+| Purpose | Command | Result |
+|---|---|---|
+| Run all + TRX | `dotnet test <csproj> --logger trx --results-directory TestResults` | the TRX is `TestResults/<user>_<machine>_<timestamp>_<tfm>.trx` |
+| Fixed TRX name | `--logger "trx;LogFileName=run.trx"` | `TestResults/run.trx` |
+| One test | `--filter "FullyQualifiedName~<Class>.<Method>"` | |
+| Category | `--filter "TestCategory=smoke"` (`Category=smoke` also works on NUnit) | |
+| Skip build | `--no-build` | same as MTP |
+
+- Exit codes: **0** = pass, **1** = test failures. A build error is also 1.
+- **A filter that matches nothing exits 0** with `No test matches the given testcase filter \`<filter>\` in <dll>`, and still writes an empty TRX. Under MTP that is exit 8, so under VSTest the zero-test check must read the output (or the TRX counters), never the exit code.
+- The summary line is `Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1, Duration: … - <dll> (<tfm>)` or `Failed!  - Failed:     1, …`, with padded numbers. `TestRuns.LooksFailed` already matches it.
+- The MTP form `--project <csproj> --report-trx` fails at once with `MSBUILD : error MSB1001: Unknown switch.` and exit 1.
+- `ci-summary` reads the VSTest TRX: counts, the failed test with its class and the Playwright error, and "No tests matched this selection." for the empty TRX.
+- The rerun breaker (`TestRuns.Fingerprint`) did not ignore `--logger`, so a rerun that only renamed the TRX looked like a new run. Fixed in the same change: `--logger` is ignored like `--report-trx`.
+- The pilot has a test that fails in the full parallel run and passes alone (`NavigateToProductDetails`: a strict-mode violation). It stays as the pilot's own flaky test.
+
+### Adoption pilot, iteration 1 (layout and runner)
+
+2026-11-30, the same pilot copy, harness from `harness/adopt-layout`. `setup.ps1 -Framework nunit`, then `layout` and `"runner": "vstest"` written into `.harness/project.json` by hand, then `setup.ps1` again.
+
+- **Before `layout`:** `check-conventions` fails with "Found no C# files under src/*, tests/*" (exit 2), as on `main`. The silent part on `main` was the post-edit hook: it allowed every edit of the pilot's files without checking them.
+- **The layout that fits:** `framework: ["PlaywrightExamples"]`, `tests: ["PlaywrightExamples/Tests"]`, `setup: ["PlaywrightExamples/TestBase.cs"]`. Two other shapes were tried first and fail in ways worth knowing:
+  - without `setup`, `TestBase.cs` is framework code, so its `using NUnit.Framework` is a `layer-boundary` finding;
+  - with `tests: ["PlaywrightExamples"]` only, `TestBase.cs` is a test, which gives 24 `test-logic` and 5 `no-console-output` findings on its setup code.
+
+  The test `.csproj` sits in the folder above `Tests/`. It was first reported as a framework project that references NUnit; the package check now skips a project whose folder holds a tests entry.
+- **Result:** 6 files checked, 154 failures and 26 warnings, none from the layout: `no-locator-in-test` 83, `no-assertion-in-test` 35, `async-naming` 26, `test-without-verify` 23, `no-console-output` 5, `test-data-pairing` 5, `no-navigation-in-test` 3. These are the style and architecture conflicts that iteration 2 (baseline) and iteration 3 (settings) start from.
+- **Hooks**, driven with the same JSON that Claude Code sends: post-edit on `Tests/CartTests.cs` gives feedback (exit 2, 34 findings). Pre-shell allows `dotnet test PlaywrightExamples/PlaywrightExamples.csproj --logger trx --results-directory TestResults/pilot-1`; the run fails (1 of 23, the flaky test), post-shell records it, and pre-shell then blocks the same command with `--logger "trx;LogFileName=again.trx"` and a new results folder (`test-rerun-unchanged`).
+- **After the branch review:** a full scan also fails when one written entry holds no C# file (`framework: ["App", "Libb"]` used to check `App` and pass quietly without `Lib`), or when a written `testData` doesn't exist. Folder names match without case, and scans report the real casing, so a layout written as `app` no longer makes the post-edit hook skip `App/…` files.
+- **Regression:** a fresh `scaffold --framework nunit` with no `layout` builds with 0 warnings, checks 12 files with 0 findings, and its test passes.
+- **Still open for iteration 2:** `setup.ps1` still prints the scaffold hint, because the project has no `src/` or `tests/`, and it records `targetFramework` `net10.0` for a net8.0 project.
+
 ## Output that `hook post-shell` and `ci-summary` must parse
 
 | | Native MTP | VSTest (legacy projects) |
@@ -91,7 +127,7 @@ What the runs showed:
 
 - **No matching test:** exit code **8**, `Zero tests ran` on the module line and as the summary (`Test run summary: Zero tests ran`, `error: 1`, `total: 0`). Same on all three. `hook post-shell` does not count it as a failure. A skill must not count it as a pass either.
 - **Skipped tests:** the run still ends `Test run summary: Passed!` with exit code **0**, and only the `skipped: 1` line shows the skip. A skipped test is visible only in that line.
-- **Separate results folders:** two runs of the same project with different `--results-directory` values each wrote their own `<project>_<tfm>_<arch>.trx`. The pre-shell rerun block ignores `--results-directory`, `--report-trx`, `--no-build` and `--no-restore` when it compares commands, but counts `BROWSER`, `HEADED`, `BASE_URL` and `API_URL` set in the same command (`TestRuns.Fingerprints`; the two URLs added after the Phase 7c pilot, where an inline `BASE_URL` fix was blocked). A new folder doesn't make a failed run new. Two planned runs therefore go in one command joined with `;`. Only runs inside the project root count: the hook reads the payload's `cwd` and follows `cd`, `Set-Location` and `Push-Location` segments, so a run in a scratch copy outside the project (break it once) is neither recorded nor blocked. This is covered by unit tests; it has not been observed live, because the `cwd` payload field comes from the Claude Code hook documentation.
+- **Separate results folders:** two runs of the same project with different `--results-directory` values each wrote their own `<project>_<tfm>_<arch>.trx`. The pre-shell rerun block ignores `--results-directory`, `--report-trx`, the VSTest `--logger` (`-l`; added 2026-11-30), `--no-build` and `--no-restore` when it compares commands, but counts `BROWSER`, `HEADED`, `BASE_URL` and `API_URL` set in the same command (`TestRuns.Fingerprints`; the two URLs added after the Phase 7c pilot, where an inline `BASE_URL` fix was blocked). A new folder doesn't make a failed run new. Two planned runs therefore go in one command joined with `;`. Only runs inside the project root count: the hook reads the payload's `cwd` and follows `cd`, `Set-Location` and `Push-Location` segments, so a run in a scratch copy outside the project (break it once) is neither recorded nor blocked. This is covered by unit tests; it has not been observed live, because the `cwd` payload field comes from the Claude Code hook documentation.
 - `total` counts every test that ran, including the scaffold's own `GreetingTests` when the filter selects it.
 
 ## Test attributes and lifecycle (verified 2026-11-08)

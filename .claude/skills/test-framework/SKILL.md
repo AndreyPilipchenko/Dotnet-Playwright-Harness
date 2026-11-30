@@ -10,7 +10,9 @@ write an attribute. `check-conventions` reports a mix as `mixed-test-frameworks`
 
 All three run on **native Microsoft Testing Platform (MTP)**. Many online examples show the
 VSTest form (`dotnet test <path> -- Playwright.BrowserName=…`, `.runsettings`). It does not
-apply here: runsettings are silently ignored (NUnit, MSTest) or rejected (xUnit).
+apply here: runsettings are silently ignored (NUnit, MSTest) or rejected (xUnit). The one
+exception is an adopted project with `"runner": "vstest"` in `.harness/project.json`: its
+commands are in run-tests, "When `runner` is `vstest`".
 
 **For hooks, parallelism, analyzer pitfalls and porting, read [the playbook](references/playbook.md).**
 
