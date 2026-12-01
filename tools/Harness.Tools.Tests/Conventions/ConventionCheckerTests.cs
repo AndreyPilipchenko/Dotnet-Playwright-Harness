@@ -528,6 +528,18 @@ public class ConventionCheckerTests
         Assert.Equal([5], host.FindingsFor(PagePath).Where(f => f.Rule == "action-verify-separation").Select(f => f.Line));
     }
 
+    [Fact]
+    public void InlineAssertions_CountAsAVerify_WhenTheProjectKeepsThem()
+    {
+        // The test on line 4 checks with Expect; the one on line 10 only acts.
+        const string Test = "public class LoginTests\n{\n    [Test]\n    public async Task LogsIn()\n    {\n        await Expect(Page).ToHaveTitleAsync(\"Shop\");\n    }\n\n    [Test]\n    public Task Clicks() => Page.ClickAsync(\"#a\");\n}";
+        using var kept = WithConventions("""{ "rules": { "no-assertion-in-test": "off" } }""").Write(TestPath, Test);
+        using var harness = WithConventions("""{ "rules": {} }""").Write(TestPath, Test);
+
+        Assert.Equal([10], kept.FindingsFor(TestPath).Where(f => f.Rule == "test-without-verify").Select(f => f.Line));
+        Assert.Equal([4, 10], harness.FindingsFor(TestPath).Where(f => f.Rule == "test-without-verify").Select(f => f.Line));
+    }
+
     [Theory]
     [InlineData("""["Btn"]""", "EmailBtn", true)]
     [InlineData("""["Btn"]""", "EmailInput", false)]
@@ -565,6 +577,28 @@ public class ConventionCheckerTests
 
         Assert.Equal(0, code);
         Assert.Contains("1 legacy", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Cli_FullScan_CountsFixedBaselineEntries_AndSuggestsDroppingThem()
+    {
+        using var host = new ConventionHost().Write(PagePath, WithWait(string.Empty));
+        Assert.Equal(0, Cli("--root", host.Root.Path, "--write-baseline").Code);
+        host.Write(PagePath, "class LoginPage\n{\n}");
+
+        var (code, output, _) = Cli("--root", host.Root.Path);
+        var (_, partial, _) = Cli("--root", host.Root.Path, "--files", PagePath);
+        var (_, json, _) = Cli("--root", host.Root.Path, "--json");
+
+        Assert.Equal(0, code);
+        Assert.Contains("0 legacy, 1 fixed (--write-baseline drops fixed entries)", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("fixed", partial, StringComparison.Ordinal);
+        Assert.Equal(1, JsonNode.Parse(json)!["fixed"]!.GetValue<int>());
+
+        // With a new finding, rewriting the baseline would hide it, so no suggestion.
+        host.Write(TestPath, "public class LoginTests\n{\n    [Test]\n    public Task LogsInAsync() => Task.Delay(100);\n}");
+        var (_, dirty, _) = Cli("--root", host.Root.Path);
+        Assert.Contains("1 fixed.", dirty, StringComparison.Ordinal);
     }
 
     // ── the scaffolded skeleton is clean ─────────────────────────────────

@@ -139,6 +139,22 @@ Spiked 2026-11-30 on the adoption pilot, demo-csharp `PlaywrightExamples` (bb242
 - **Regression:** a fresh `scaffold --framework nunit` checks 12 files with 0 findings (`ScaffoldedSkeleton_HasNoFindings` covers all three frameworks).
 - Not verified: whether `ToHaveURLAsync` with a relative string resolves against `BaseURL` in .NET. The Playwright 1.64.1 XML docs show only the `Regex` form, so the rule's message says to check a URL with a `Regex`.
 
+### Adoption pilot, end to end with Claude (2026-12-01)
+
+A fresh clone of demo-csharp (bb2428f), harness from `main` 5f2ca14, `scripts/setup.ps1` without `-Framework`, then non-interactive Sonnet sessions (`claude -p`, project settings, questions written to a file instead of AskUserQuestion). Answers: 1A 2A 3A; then anti-patterns as legacy, page classes adopted, inline test data and no `Async` on test names kept, the scenario-style test names kept as a profile entry.
+
+- **Adoption (3 sessions, 5.5 min, $1.56):** `harness-setup` loaded by itself and followed the adopt playbook; the `convention-surveyor` counts (198: 156 failures, 42 warnings in 6 files) matched the check exactly. No hard findings (`secret_sauce` is `credential-literal`). Baseline 170, then `0 failures, 0 warnings, 170 legacy`; `CLAUDE.md` imports the harness and the profile. Two question rounds, because the playbook confirmed the layout before the survey.
+- **Fix the flaky `NavigateToProductDetails` (2 sessions, 7.2 min, $3.68; a usage limit split it):** maintain-test, `failure-investigator`, a probe in a `scratch-copy`. Cause: the URL changes before the inventory list goes away, and `[data-test='inventory-item-name']` matches 6 names there, so a strict-mode error fails at once instead of waiting (9 of 10 probe clicks saw the old list). Fix: a first page class, `ProductDetailsPage`, with a detail-only locator and `VerifyProductNameAsync`; break-it-once failed as it should, 2 green runs and 10 repeats; `loosened-reviewer` found nothing relaxed.
+- **Found and fixed:**
+  - `secret-file-read` asked for `check-conventions --json | jq -r '…type==…| .key as $k…'`: a reader word anywhere matched. The reader now has to be a command (start, or after `|` `;` `&` `(`, followed by an argument).
+  - Keeping inline assertions meant turning `test-without-verify` off too (the surveyor proposed it), so nothing flagged a test that checks nothing. With `no-assertion-in-test` off, the test's own `Expect`/`Assert`/`Should` now count: on the pilot, 23 findings become 0.
+  - The review asked again about inline expected values although the project had turned `test-data-pairing` off ("turns off the check, not the law"). design-conventions §10 and the review procedure now say a rule set to `off` turns off its law.
+  - Fixed legacy code left 3 baseline entries that matched nothing. A full check now reports them as `fixed`, and suggests `--write-baseline` only when the check is clean.
+  - The name defaulted to the folder (`DemoCsharp`). An adopted project now takes its single test project's name, without a trailing `.Tests` (`PlaywrightExamples`).
+  - The playbook now writes the proposed layout, surveys, and asks the layout with the other questions in one round.
+- **Not harness findings:** the stage allowlist (not the harness) blocked `.harness/setup.ps1`, `gh run list` and a `Set-Location; dotnet test` in the scratch copy; the session then ran the copy by its absolute path. The project's own CI schedule `* 4 * * *` runs every minute of 04:00–04:59.
+- Not run: the new test (add to cart from the product details page), and the Sauce Labs target.
+
 ## Output that `hook post-shell` and `ci-summary` must parse
 
 | | Native MTP | VSTest (legacy projects) |

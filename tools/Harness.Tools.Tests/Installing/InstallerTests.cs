@@ -202,6 +202,20 @@ public class InstallerTests
         Assert.Equal(["Shop.Tests/Shop.Tests.csproj"], result.Adopted!.Projects);
     }
 
+    [Theory]
+    [InlineData("Shop.Tests/Shop.Tests.csproj", "Shop")]
+    [InlineData("PlaywrightExamples/PlaywrightExamples.csproj", "PlaywrightExamples")]
+    [InlineData("e2e/acme-shop.test.csproj", "AcmeShop")]
+    public void ExistingProject_FirstInstall_NamesItAfterItsTestProject(string csproj, string expected)
+    {
+        using var root = new TempDir();
+        TestProject(root, csproj);
+
+        Install(root, framework: null, name: null);
+
+        Assert.Equal(expected, Project(root)["name"]!.GetValue<string>());
+    }
+
     [Fact]
     public void ExistingProject_OnMtp_RecordsMtp()
     {

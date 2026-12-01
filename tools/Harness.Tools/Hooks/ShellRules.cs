@@ -149,8 +149,9 @@ internal static partial class ShellRules
     [GeneratedRegex(@"\bprintenv\b|\b(?:gci|get-childitem|dir|ls)\s+env:|\bdotnet\s+user-secrets\s+list\b", I)]
     private static partial Regex EnvDump();
 
-    // Mirrors the Read deny list in templates/settings.harness.json.
-    [GeneratedRegex(@"\b(?:cat|type|gc|get-content|more|less|head|tail|sls|select-string|grep|rg|findstr|nl|strings|xxd)\b.*(?:\.env(?:\.[\w-]+)*(?=$|[\s""'|;&>])|\.(?:pfx|pem|key)\b|\.auth(?:[\\/]|\s|$))", I)]
+    // Mirrors the Read deny list in templates/settings.harness.json. The reader must be a command (at the
+    // start or after | ; & or a parenthesis, followed by its arguments), not a word inside one, such as a jq filter's type==.
+    [GeneratedRegex(@"(?:^|[|;&(])\s*(?:sudo\s+)?(?:cat|type|gc|get-content|more|less|head|tail|sls|select-string|grep|rg|findstr|nl|strings|xxd)\s.*(?:\.env(?:\.[\w-]+)*(?=$|[\s""'|;&>)])|\.(?:pfx|pem|key)\b|\.auth(?:[\\/]|\s|$))", I)]
     private static partial Regex SecretFileRead();
 
     // The keyword may follow an underscore, so $env:XRAY_CLIENT_SECRET counts.
