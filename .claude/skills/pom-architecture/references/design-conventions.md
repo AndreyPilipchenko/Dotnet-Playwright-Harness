@@ -4,7 +4,8 @@ The shared law for a Playwright + C# test framework built with this harness. Eve
 specialist skill builds on this file and must not contradict it. When a playbook and this
 file disagree, this file wins. When this file and the project's code disagree on a style
 detail, follow the file you are editing and raise the mismatch. A project profile
-(`.harness/project-profile.md`, §10) overrides §2 and §3, never the rest.
+(`.harness/project-profile.md`, §10) overrides §2 and §3, never the rest; a rule the project turned
+off in `.harness/project.json` turns off its law (§10).
 
 Rules marked with a rule id, such as `[no-hard-wait]`, are enforced by
 `Harness.Tools check-conventions`. The others are checked in review.
@@ -177,7 +178,7 @@ The JSON:
    - Every assertion lives in a `Verify*` method on a business class, using web-first `Assertions.Expect`. `[no-assertion-in-test]` `[action-verify-separation]`
    - A value with no web-first form, such as a database count, is compared with `Checks.Equal(expected, actual, what)` from Utils. It throws `CheckFailedException`, which every test framework reports as a failure. The framework project never references a test framework's `Assert`.
    - Actions never assert, and `Verify*` methods never click or fill.
-   - Each test has at least one `Verify*` call. `[test-without-verify]`
+   - Each test has at least one `Verify*` call (or its own assertion, where the project turned `no-assertion-in-test` off). `[test-without-verify]`
 7. **No fixed waits.** `Thread.Sleep`, `Task.Delay` and `WaitForTimeoutAsync` are banned outside Utils. `[no-hard-wait]`
    - Wait for a condition: auto-waiting actions, `Expect(...)`, or `WaitForAsync`.
    - A slow surface gets a named timeout from `Config/Timeouts.cs`, never a number in place. `[timeout-literal]`
@@ -301,11 +302,11 @@ These differences are settled. Do not reintroduce the TypeScript form.
 
 - A deliberate exception carries `// conventions-ok: <reason>` on the line, or on the line above. The reason is required; reviewers read every one.
   - `secret-literal` and `playwright-internal-api` cannot be exempted.
-- A project adopting the harness can record its existing findings once with `check-conventions --write-baseline`. They are then reported as legacy and never hide a new finding.
+- A project adopting the harness can record its existing findings once with `check-conventions --write-baseline`. They are then reported as legacy and never hide a new finding. When legacy code is fixed, a full check reports the entries as `fixed`; on a clean check, `--write-baseline` drops them, so the same line can't come back unnoticed.
   - Fix legacy code when you touch it for another reason. Don't mass-rename working code.
 - A project can keep some of its own conventions in `.harness/project.json` under `conventions`. Where it does, follow the project's setting, not the names in §2:
   - `names`: `testMethodAsync` (`false`: test methods have no `Async` suffix), `locatorSuffixes`, `testClassSuffix` and `verifyPrefix` (the prefix that §2 calls `Verify`).
-  - `rules`: a rule set to `"off"`, `"warn"` or `"fail"` for the whole project.
+  - `rules`: a rule set to `"off"`, `"warn"` or `"fail"` for the whole project. A rule set to `"off"` turns off the law it checks too, even in §4: the project decided it when it adopted the harness, so don't raise it in review or ask about it again. With `test-data-pairing` off, for example, test data and expected values may be written in the test; secrets still may not.
   - Locked rules can't be changed there: `check-conventions --list-rules` marks them `LOCKED`. They are `secret-literal`, `secret-in-test-data`, `playwright-internal-api`, `no-skipped-test`, `no-hard-wait`, `async-discipline`, `no-persistent-dialog-handler` and `mixed-test-frameworks`.
 - A project can also keep conventions that no rule checks in `.harness/project-profile.md`, which its `CLAUDE.md` imports. Each entry overrides §2 or §3 only:
   - `Decision: keep`: follow the project's way, not this file.

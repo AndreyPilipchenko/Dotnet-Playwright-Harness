@@ -247,10 +247,12 @@ internal static partial class ConventionRules
             .Where(n => InternalNamespaces.Any(ns => IsNamespaceOrChild(Unglobal(n.ToString()), ns)))
             .Select(Hit);
 
-    private static IEnumerable<RuleHit> NoAssertionInTest(SourceFile f, RuleContext _) => Calls(f, c =>
+    private static IEnumerable<RuleHit> NoAssertionInTest(SourceFile f, RuleContext _) => Calls(f, IsAssertion);
+
+    private static bool IsAssertion(InvocationExpressionSyntax c) =>
         IsExpect(c)
         || Name(c) == "Should"
-        || (AssertTypes.Any(t => ReceiverIs(c, t)) && !(ReceiverIs(c, "Assert") && SkipCalls.Contains(Name(c)))));
+        || (AssertTypes.Any(t => ReceiverIs(c, t)) && !(ReceiverIs(c, "Assert") && SkipCalls.Contains(Name(c))));
 
     private static IEnumerable<RuleHit> NoLocatorInTest(SourceFile f, RuleContext _) => Calls(f, IsLocatorCall);
 
@@ -584,10 +586,12 @@ internal static partial class ConventionRules
                 || n.IsKind(SyntaxKind.CoalesceExpression))
             .Select(Hit);
 
+    // A project that turned no-assertion-in-test off keeps assertions in tests, so they count as checks too.
     private static IEnumerable<RuleHit> TestWithoutVerify(SourceFile f, RuleContext context) =>
         f.TestMethods
             .Where(m => !m.DescendantNodes().OfType<InvocationExpressionSyntax>()
-                .Any(c => Name(c).StartsWith(context.Settings.VerifyPrefix, StringComparison.Ordinal)))
+                .Any(c => Name(c).StartsWith(context.Settings.VerifyPrefix, StringComparison.Ordinal)
+                    || (context.Settings.IsOff("no-assertion-in-test") && IsAssertion(c))))
             .Select(m => new RuleHit(LineOf(m.Identifier)));
 
     private static IEnumerable<RuleHit> AsyncDiscipline(SourceFile f, RuleContext _)

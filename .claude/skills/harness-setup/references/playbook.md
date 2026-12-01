@@ -16,7 +16,7 @@ scripts/setup.ps1 -Target C:\src\shop-tests -Framework nunit -Name Acme.Shop
 |---|---|
 | `-Target` | The project root. Default: the current directory |
 | `-Framework` | `nunit`, `xunit` or `mstest`. Needed on the first install, unless the project already has Playwright tests (see Adopt an existing project); later runs use `.harness/project.json` |
-| `-Name` | The project name used by scaffold. Default: from `project.json`, or the folder name |
+| `-Name` | The project name used by scaffold. Default: from `project.json`; on adopting, the test project's name without `.Tests`; otherwise the folder name |
 | `-TargetFramework` | Default: from `project.json`, or `net10.0` |
 
 Confirm the framework and the name with the user first: changing the framework later means porting
@@ -45,11 +45,11 @@ Then restart Claude Code, and go to scaffold-framework if there is no framework 
 When the project already has Playwright tests, don't scaffold. Adopt it:
 
 1. Run `scripts/setup.ps1 -Target <project>` without `-Framework`. Install reads the test projects (a `.csproj` with a `Microsoft.Playwright` package) and records their framework, target framework and `runner`: `mtp` when `global.json` selects `Microsoft.Testing.Platform`, otherwise `vstest`. It prints what it found. When it can't decide (two frameworks, a target framework set in `Directory.Build.props`) it stops and names the option to pass. xunit v2 is refused; the harness is for xunit.v3.
-2. Confirm the printed values with the user.
-3. Read the project's folders and propose a `layout` (section 3, "A project with its own layout"): where the framework code, the tests, the base test class and the test data are. Confirm it with the user, write it into `.harness/project.json`, and re-run `.harness/setup.ps1`.
+2. Note the printed values (framework, target framework, runner, and the name, taken from the test project). They are confirmed with the user in step 6, with the rest.
+3. Read the project's folders and propose a `layout` (section 3, "A project with its own layout"): where the framework code, the tests, the base test class and the test data are. Write the proposal into `.harness/project.json` and re-run `.harness/setup.ps1`; the user confirms it in step 6, so the survey can run first and every question comes in one round.
 4. **Survey.** Dispatch the `convention-surveyor` agent (Agent tool, `subagent_type: convention-surveyor`) with the project root as the work folder. It edits nothing and returns the findings by rule and group, with a proposal for each difference. If it lists layout gaps, fix the `layout` with the user and survey again. If the agent isn't available (Claude Code not restarted since setup), follow `.claude/agents/convention-surveyor.md` yourself.
 5. **Hard findings: report, don't ask.** Fix every `secret-literal`, `secret-in-test-data` and `playwright-internal-api` finding before the baseline: they can't be recorded as legacy. Move the values to `Secrets.Get` or use the public API. The other hard findings become legacy like the rest.
-6. **Anti-patterns: one confirmation.** Show their table and ask once: "these are recorded as legacy to fix; new code must not repeat them". If the user objects to a rule, ask about it as a conflict in step 7.
+6. **Detected values and layout, then anti-patterns.** In the first AskUserQuestion call, ask whether the values from step 2 and the layout from step 3 are right. If the user changes the layout, write it, re-run setup and survey again before going on. Then show the anti-pattern table and ask once: "these are recorded as legacy to fix; new code must not repeat them". If the user objects to a rule, ask about it as a conflict in step 7.
 7. **Conflicts: one question each.** With AskUserQuestion, first offer "accept all proposals". Otherwise ask one question per conflict and per written-only convention, at most four per call, with these options and the surveyor's proposal first, marked (Recommended). Rules the surveyor marks as one decision get one question:
    - **Keep the project's way:** a rule conflict gets the surveyor's setting under `conventions` (`names` or `rules`); a written-only one gets a `keep` profile entry.
    - **Adopt the harness's:** a rule conflict gets nothing (its findings go to the backlog); a written-only one gets a `fix` entry.
@@ -154,7 +154,7 @@ The steps are in [signed-in sessions](../../utility-classes/references/signed-in
   ```
   - `testMethodAsync: false` lets test methods leave out `Async`; other methods still need it.
   - An empty `locatorSuffixes` means locators need no suffix.
-  - `rules` sets a rule to `"off"`, `"warn"` or `"fail"` for the whole project. Locked rules can't be set (`check-conventions --list-rules` marks them `LOCKED`); a deliberate exception on one line still takes `// conventions-ok: <reason>`.
+  - `rules` sets a rule to `"off"`, `"warn"` or `"fail"` for the whole project. With `no-assertion-in-test` off, `test-without-verify` counts the test's own assertions (`Expect`, `Assert`, `Should`) as checks too, so a project that keeps inline assertions leaves it on. Locked rules can't be set (`check-conventions --list-rules` marks them `LOCKED`); a deliberate exception on one line still takes `// conventions-ok: <reason>`.
   - `undecided` lists rules whose keep-or-adopt question was left open. They run as the harness defines them, and `--write-baseline` lists them under "Undecided" in `.harness/migration.md`. A rule can't be both in `rules` and in `undecided`.
   - An unknown key, a locked rule or a wrong value fails `check-conventions` (exit 2) and the install step of `.harness/setup.ps1`.
 - **Project profile:** conventions the project keeps that no rule checks go in `.harness/project-profile.md`. The project owns it; setup and update never touch it. Only create it when there is an entry to write:

@@ -51,6 +51,11 @@ skill's checklist and judge by that, not by memory. Record each box as PASS, FAI
 If `.harness/project-profile.md` exists, judge §2 and §3 boxes by its entries: new code follows a
 `keep` entry, not design-conventions, and doesn't copy the old pattern a `fix` entry describes.
 
+The `conventions` section of `.harness/project.json` holds decisions too. A rule set to `"off"` there,
+and the `names` settings, are the project's way: neither a box nor a section 5 check raises what they
+allow, and nothing about them goes to the user as a question. For example, with `test-data-pairing`
+off, inputs and expected values written in the test are allowed. Secrets still never are.
+
 Then check these, which a linter can't:
 
 - **Reuse:** for each new public action or `Verify*` method, search `Pages`, `Apis`, `Dbs` and `Helpers` for one with the same intent, under any name. A duplicate is blocking (class `duplicate-action-method`).

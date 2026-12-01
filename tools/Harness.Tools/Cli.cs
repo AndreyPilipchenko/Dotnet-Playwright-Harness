@@ -47,7 +47,7 @@ internal static class Cli
                                harness import line to CLAUDE.md. Safe to re-run:
                                  --root <dir>                      (default: current directory)
                                  --framework <nunit|xunit|mstest>  (default: from project.json)
-                                 --name <Name>                     (default: from project.json or folder)
+                                 --name <Name>                     (default: project.json, test project, folder)
                                  --target-framework <tfm>          (default: from project.json or net10.0)
                                  --settings-template <file>        (default: templates/settings.harness.json)
         {{ConventionCommand.Usage.TrimEnd()}}

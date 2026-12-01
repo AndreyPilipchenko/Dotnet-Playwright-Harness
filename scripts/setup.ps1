@@ -22,7 +22,7 @@ The project root. Default: the current directory, or the folder above .harness w
 nunit, xunit or mstest. Needed on the first install; later runs use .harness/project.json.
 
 .PARAMETER Name
-The project name used by scaffold, such as Acme.Shop. Default: from project.json or the folder name.
+The project name used by scaffold, such as Acme.Shop. Default: from project.json; on adopting, the test project's name without .Tests; otherwise the folder name.
 
 .PARAMETER TargetFramework
 The target framework for generated projects. Default: from project.json or net10.0.

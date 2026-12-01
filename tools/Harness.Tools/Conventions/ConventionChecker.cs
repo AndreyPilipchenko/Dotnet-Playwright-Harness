@@ -71,7 +71,8 @@ internal static class ConventionChecker
             .Select(f => f with { Fingerprint = Fingerprint(f) })
             .ToList();
 
-        return new ConventionReport(ApplyBaseline(root, unique), targets.Count, applications, fullScan);
+        var (checkedFindings, unmatched) = ApplyBaseline(root, unique);
+        return new ConventionReport(checkedFindings, targets.Count, applications, fullScan, fullScan ? unmatched : 0);
     }
 
     /// <summary>Records every current finding as legacy. Only a full scan can be a baseline, and secrets never are.</summary>
@@ -324,14 +325,15 @@ internal static class ConventionChecker
 
     /// <summary>
     /// Marks findings that match a baseline entry as legacy. Entries match by fingerprint (rule, file and
-    /// line text), not by line number, so unrelated edits that move a line keep it legacy.
+    /// line text), not by line number, so unrelated edits that move a line keep it legacy. Also returns how
+    /// many entries matched nothing.
     /// </summary>
-    private static List<Finding> ApplyBaseline(string root, List<Finding> findings)
+    private static (List<Finding> Findings, int Unmatched) ApplyBaseline(string root, List<Finding> findings)
     {
         var path = Path.Combine(root, BaselineRelativePath);
         if (!File.Exists(path))
         {
-            return findings;
+            return (findings, 0);
         }
 
         var known = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -369,6 +371,6 @@ internal static class ConventionChecker
             }
         }
 
-        return result;
+        return (result, known.Values.Sum());
     }
 }

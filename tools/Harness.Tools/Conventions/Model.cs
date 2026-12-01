@@ -56,7 +56,8 @@ internal sealed record Finding(string Rule, Severity Severity, string File, int 
     public bool Legacy { get; init; }
 }
 
-internal sealed record ConventionReport(IReadOnlyList<Finding> Findings, int FileCount, int RuleApplications, bool FullScan)
+/// <param name="FixedCount">Baseline entries a full scan no longer finds; 0 for a partial scan, which can't tell.</param>
+internal sealed record ConventionReport(IReadOnlyList<Finding> Findings, int FileCount, int RuleApplications, bool FullScan, int FixedCount = 0)
 {
     public IEnumerable<Finding> NewFailures => Findings.Where(f => !f.Legacy && f.Severity == Severity.Fail);
 

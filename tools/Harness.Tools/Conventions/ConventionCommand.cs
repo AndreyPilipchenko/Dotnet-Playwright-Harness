@@ -135,8 +135,12 @@ internal static class ConventionCommand
             }
         }
 
+        // Only suggest the rewrite when clean: --write-baseline would also record new findings as legacy.
+        var clean = !report.NewFailures.Any() && !report.NewWarnings.Any();
+        var fixedEntries = report.FixedCount == 0 ? string.Empty
+            : $", {report.FixedCount} fixed" + (clean ? " (--write-baseline drops fixed entries)" : string.Empty);
         stdout.WriteLine(
-            $"Checked {report.FileCount} files: {report.NewFailures.Count()} failures, {report.NewWarnings.Count()} warnings, {report.LegacyCount} legacy.");
+            $"Checked {report.FileCount} files: {report.NewFailures.Count()} failures, {report.NewWarnings.Count()} warnings, {report.LegacyCount} legacy{fixedEntries}.");
     }
 
     private static void WriteJson(ConventionReport report, TextWriter stdout)
@@ -158,6 +162,7 @@ internal static class ConventionCommand
             ["fail"] = ToArray(report.NewFailures),
             ["warn"] = ToArray(report.NewWarnings),
             ["legacy"] = report.LegacyCount,
+            ["fixed"] = report.FixedCount,
         };
         stdout.WriteLine(json.ToJsonString(Indented));
     }

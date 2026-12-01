@@ -138,7 +138,18 @@ internal static partial class Installer
         {
             Framework = Pick("framework", "--framework", options.Framework?.ToLowerInvariant(), found.Frameworks, unknown: found.Frameworks.Count == 0, projects),
             TargetFramework = Pick("target framework", "--target-framework", options.TargetFramework, found.TargetFrameworks, found.UnknownTargetFramework, projects),
+            Name = options.Name ?? (found.Projects.Count == 1 ? NameOfTestProject(found.Projects[0]) : null),
         };
+    }
+
+    /// <summary><c>Shop.Tests/Shop.Tests.csproj</c> gives <c>Shop</c>: scaffold adds <c>.Tests</c> itself.</summary>
+    private static string NameOfTestProject(string csproj)
+    {
+        var name = Path.GetFileNameWithoutExtension(csproj);
+        var suffix = name.LastIndexOf('.');
+        return DefaultName(suffix > 0 && name[(suffix + 1)..] is var last && (last.Equals("Tests", StringComparison.OrdinalIgnoreCase) || last.Equals("Test", StringComparison.OrdinalIgnoreCase))
+            ? name[..suffix]
+            : name);
     }
 
     private static string Pick(string what, string option, string? given, IReadOnlyList<string> detected, bool unknown, string projects)
