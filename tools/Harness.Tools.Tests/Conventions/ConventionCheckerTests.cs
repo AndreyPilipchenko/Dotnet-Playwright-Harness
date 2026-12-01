@@ -101,6 +101,66 @@ public class ConventionCheckerTests
         Assert.Contains($"- `{PagePath}:6`", text, StringComparison.Ordinal);
     }
 
+    private const string HardWaitPage = "class LoginPage\n{\n    async Task XAsync()\n    {\n        await Task.Delay(100);\n    }\n}";
+
+    [Fact]
+    public void Baseline_NothingUndecided_HasNoUndecidedSection()
+    {
+        using var host = new ConventionHost().Write(PagePath, HardWaitPage);
+
+        ConventionChecker.WriteBaseline(host.Root.Path, host.Check());
+
+        Assert.DoesNotContain("Undecided", Backlog(host), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Baseline_ListsUndecidedRulesAndProfileEntries_BeforeTheTable()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project.json", """{ "conventions": { "undecided": ["async-naming", "no-locator-in-test"] } }""")
+            .Write(".harness/project-profile.md", "### Helpers live in Tests\n- Section: 3\n- Decision: later\n- Example: `Waits`\n\n### Pages have no suffix\n- Section: 2\n- Decision: keep\n- Example: `Login`\n")
+            .Write(PagePath, "class LoginPage\n{\n    async Task X()\n    {\n    }\n}");
+
+        ConventionChecker.WriteBaseline(host.Root.Path, host.Check());
+
+        var text = Backlog(host);
+        var undecided = text.IndexOf("## Undecided", StringComparison.Ordinal);
+        Assert.True(undecided >= 0 && undecided < text.IndexOf("| Rule |", StringComparison.Ordinal));
+        Assert.Contains("- `async-naming`: 1 finding", text, StringComparison.Ordinal);
+        Assert.Contains("- `no-locator-in-test`: 0 findings", text, StringComparison.Ordinal);
+        Assert.Contains("- Profile: Helpers live in Tests", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Pages have no suffix", text, StringComparison.Ordinal);
+        Assert.Contains("| `async-naming` |", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Baseline_InvalidProfile_IsRefused_AndWritesNothing()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project-profile.md", "### X\n- Section: 4\n- Decision: keep\n- Example: y\n")
+            .Write(PagePath, HardWaitPage);
+
+        var ex = Assert.Throws<ConventionException>(() => ConventionChecker.WriteBaseline(host.Root.Path, host.Check()));
+
+        Assert.Contains("project-profile.md line 2", ex.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(host.Root.Combine(".harness", "migration.md")));
+        Assert.False(File.Exists(host.Root.Combine(".harness", "conventions-baseline.json")));
+    }
+
+    [Fact]
+    public void Baseline_UnreadableProfile_IsRefused_WithAMessage()
+    {
+        using var host = new ConventionHost()
+            .Write(".harness/project-profile.md", "### X\n- Section: 2\n- Decision: keep\n- Example: y\n")
+            .Write(PagePath, HardWaitPage);
+        using var held = new FileStream(host.Root.Combine(".harness", "project-profile.md"), FileMode.Open, FileAccess.Read, FileShare.None);
+
+        var ex = Assert.Throws<ConventionException>(() => ConventionChecker.WriteBaseline(host.Root.Path, host.Check()));
+
+        Assert.Contains("project-profile.md", ex.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(host.Root.Combine(".harness", "migration.md")));
+    }
+
     [Fact]
     public void Baseline_WithNoFindings_WritesABacklogThatSaysSo()
     {
@@ -291,6 +351,18 @@ public class ConventionCheckerTests
 
         Assert.Contains(lines, l => l.StartsWith("no-hard-wait ", StringComparison.Ordinal) && l.Contains("LOCKED", StringComparison.Ordinal));
         Assert.Contains(lines, l => l.StartsWith("async-naming ", StringComparison.Ordinal) && !l.Contains("LOCKED", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("no-hard-wait", "hard")]
+    [InlineData("async-naming", "style")]
+    [InlineData("no-locator-in-test", "architecture")]
+    [InlineData("test-logic", "anti-pattern")]
+    public void Cli_ListRules_ShowsEachRulesGroup(string rule, string group)
+    {
+        var line = Cli("--list-rules").Out.Split('\n').Single(l => l.StartsWith(rule + " ", StringComparison.Ordinal));
+
+        Assert.Contains($" {group} ", line, StringComparison.Ordinal);
     }
 
     // ── conventions.rules and conventions.names ──────────────────────────

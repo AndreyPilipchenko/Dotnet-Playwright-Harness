@@ -47,14 +47,16 @@ When the project already has Playwright tests, don't scaffold. Adopt it:
 1. Run `scripts/setup.ps1 -Target <project>` without `-Framework`. Install reads the test projects (a `.csproj` with a `Microsoft.Playwright` package) and records their framework, target framework and `runner`: `mtp` when `global.json` selects `Microsoft.Testing.Platform`, otherwise `vstest`. It prints what it found. When it can't decide (two frameworks, a target framework set in `Directory.Build.props`) it stops and names the option to pass. xunit v2 is refused; the harness is for xunit.v3.
 2. Confirm the printed values with the user.
 3. Read the project's folders and propose a `layout` (section 3, "A project with its own layout"): where the framework code, the tests, the base test class and the test data are. Confirm it with the user, write it into `.harness/project.json`, and re-run `.harness/setup.ps1`.
-4. Run `dotnet .harness/tools/bin/Harness.Tools.dll check-conventions` and summarize the findings by rule for the user, with a count and one example each. Most are differences from the harness conventions in code that works.
-5. Fix every `secret-literal`, `secret-in-test-data` and `playwright-internal-api` finding first: they can't be recorded as legacy. Move the values to `Secrets.Get` or use the public API.
-6. Run `check-conventions --write-baseline`. It records the rest as legacy in `.harness/conventions-baseline.json`, so only new code is held to the conventions, and writes `.harness/migration.md`: the findings by rule, most first, as a backlog for run-impl-loop. Show the user its table.
-7. Commit nothing. Show `git status --short` and suggest a commit message.
-
-Between steps 4 and 6, ask the user, for each rule that has many findings, whether to keep the project's convention or adopt the harness's. To keep the project's, set it under `conventions` (section 3, "Project conventions") and run `check-conventions` again before the baseline, so those findings never enter it. To adopt the harness's, leave the rule as it is: its findings go to the backlog.
-
-Conventions that no rule checks (how pages are named or built, where helpers go) go in the project profile instead (section 3, "Project profile"). Ask about the ones that differ from design-conventions §2 and §3; write a `keep` entry for each the user keeps and a `fix` entry for each the user wants changed, then re-run `.harness/setup.ps1`. Leave out the ones that already match.
+4. **Survey.** Dispatch the `convention-surveyor` agent (Agent tool, `subagent_type: convention-surveyor`) with the project root as the work folder. It edits nothing and returns the findings by rule and group, with a proposal for each difference. If it lists layout gaps, fix the `layout` with the user and survey again. If the agent isn't available (Claude Code not restarted since setup), follow `.claude/agents/convention-surveyor.md` yourself.
+5. **Hard findings: report, don't ask.** Fix every `secret-literal`, `secret-in-test-data` and `playwright-internal-api` finding before the baseline: they can't be recorded as legacy. Move the values to `Secrets.Get` or use the public API. The other hard findings become legacy like the rest.
+6. **Anti-patterns: one confirmation.** Show their table and ask once: "these are recorded as legacy to fix; new code must not repeat them". If the user objects to a rule, ask about it as a conflict in step 7.
+7. **Conflicts: one question each.** With AskUserQuestion, first offer "accept all proposals". Otherwise ask one question per conflict and per written-only convention, at most four per call, with these options and the surveyor's proposal first, marked (Recommended). Rules the surveyor marks as one decision get one question:
+   - **Keep the project's way:** a rule conflict gets the surveyor's setting under `conventions` (`names` or `rules`); a written-only one gets a `keep` profile entry.
+   - **Adopt the harness's:** a rule conflict gets nothing (its findings go to the backlog); a written-only one gets a `fix` entry.
+   - **Decide later:** a rule conflict goes in `conventions.undecided`; a written-only one gets a `later` entry. The harness's way applies meanwhile, and the backlog lists them under "Undecided".
+8. **Write the answers** to `.harness/project.json` and `.harness/project-profile.md` (section 3), then re-run `.harness/setup.ps1`. Its install step checks both and adds the profile import to `CLAUDE.md`.
+9. **Baseline.** Run `dotnet .harness/tools/bin/Harness.Tools.dll check-conventions`, then `check-conventions --write-baseline`. It records the remaining findings as legacy in `.harness/conventions-baseline.json`, so only new code is held to the conventions, and writes `.harness/migration.md`: the open decisions under "Undecided", then the findings by rule, most first, as a backlog for run-impl-loop. Show the user both.
+10. Commit nothing. Show `git status --short` and suggest a commit message.
 
 ## 2. Update
 
@@ -140,12 +142,14 @@ The steps are in [signed-in sessions](../../utility-classes/references/signed-in
   ```json
   "conventions": {
     "names": { "testMethodAsync": false, "locatorSuffixes": ["Btn", "Field"], "testClassSuffix": "Tests", "verifyPrefix": "Verify" },
-    "rules": { "no-locator-in-test": "off", "test-without-verify": "warn" }
+    "rules": { "no-locator-in-test": "off", "test-without-verify": "warn" },
+    "undecided": ["no-assertion-in-test"]
   }
   ```
   - `testMethodAsync: false` lets test methods leave out `Async`; other methods still need it.
   - An empty `locatorSuffixes` means locators need no suffix.
   - `rules` sets a rule to `"off"`, `"warn"` or `"fail"` for the whole project. Locked rules can't be set (`check-conventions --list-rules` marks them `LOCKED`); a deliberate exception on one line still takes `// conventions-ok: <reason>`.
+  - `undecided` lists rules whose keep-or-adopt question was left open. They run as the harness defines them, and `--write-baseline` lists them under "Undecided" in `.harness/migration.md`. A rule can't be both in `rules` and in `undecided`.
   - An unknown key, a locked rule or a wrong value fails `check-conventions` (exit 2) and the install step of `.harness/setup.ps1`.
 - **Project profile:** conventions the project keeps that no rule checks go in `.harness/project-profile.md`. The project owns it; setup and update never touch it. Only create it when there is an entry to write:
   ```markdown
@@ -159,7 +163,7 @@ The steps are in [signed-in sessions](../../utility-classes/references/signed-in
   One or two sentences on the convention.
   ```
   - `Section` is `2` (Naming) or `3` (Class anatomy) of design-conventions; nothing else can be overridden.
-  - `Decision` is `keep` (follow the project's way) or `fix` (follow the harness; the old code that differs is legacy, so new code doesn't copy it).
+  - `Decision` is `keep` (follow the project's way), `fix` (follow the harness; the old code that differs is legacy, so new code doesn't copy it) or `later` (not decided yet; follow the harness meanwhile; listed under "Undecided" in `.harness/migration.md`).
   - `Example` is one real instance from the project.
   - Re-run `.harness/setup.ps1`. Its install step refuses a missing line, another section or decision, a file with no entries, or any mention of a locked rule id, and writes nothing; otherwise it adds `@.harness/project-profile.md` to `CLAUDE.md`.
 - **Chaos tests (optional):** never installed by setup. chaos-testing offers the layer when the user asks for chaos or resilience testing, and installs nothing without a yes.

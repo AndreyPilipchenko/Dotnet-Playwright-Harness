@@ -53,7 +53,7 @@ internal static class ConventionCommand
         {
             foreach (var rule in ConventionRules.All)
             {
-                stdout.WriteLine($"{rule.Id,-32} {rule.Severity.ToString().ToUpperInvariant(),-5} {(rule.Locked ? "LOCKED" : string.Empty),-6} {rule.Why}");
+                stdout.WriteLine($"{rule.Id,-32} {rule.Severity.ToString().ToUpperInvariant(),-5} {GroupName(rule.Group),-12} {(rule.Locked ? "LOCKED" : string.Empty),-6} {rule.Why}");
             }
 
             return ExitCodes.Ok;
@@ -89,6 +89,8 @@ internal static class ConventionCommand
             return ExitCodes.NotChecked;
         }
     }
+
+    private static string GroupName(ConventionGroup group) => group == ConventionGroup.AntiPattern ? "anti-pattern" : group.ToString().ToLowerInvariant();
 
     private static void WriteText(ConventionReport report, Options options, TextWriter stdout)
     {

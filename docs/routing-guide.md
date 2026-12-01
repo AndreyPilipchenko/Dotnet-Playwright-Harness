@@ -9,6 +9,7 @@ Agents are started by the skills, not by you. They load when Claude Code starts,
 | You say | Skill |
 |---|---|
 | "Install, update or repair the harness", "the hooks are missing" | `harness-setup` |
+| "Adopt this existing project", "keep our conventions" | `harness-setup`, with the `convention-surveyor` agent |
 | "Create the framework", "scaffold NUnit for this app" | `scaffold-framework` |
 | "Add CI", "generate the GitHub workflows" | `ci-pipeline` |
 

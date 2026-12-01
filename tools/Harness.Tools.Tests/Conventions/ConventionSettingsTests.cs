@@ -20,6 +20,43 @@ public class ConventionSettingsTests
     }
 
     [Fact]
+    public void EachRule_HasItsGroup_AndLockedIsHard()
+    {
+        Dictionary<ConventionGroup, string[]> expected = new()
+        {
+            [ConventionGroup.Hard] =
+            [
+                "async-discipline", "mixed-test-frameworks", "no-hard-wait", "no-persistent-dialog-handler", "no-skipped-test",
+                "playwright-internal-api", "secret-in-test-data", "secret-literal",
+            ],
+            [ConventionGroup.AntiPattern] =
+            [
+                "no-assertion-in-extension", "no-console-output", "no-id-engine-prefix", "no-try-outside-utils", "secrets-remembered",
+                "test-logic", "test-without-verify", "timeout-literal",
+            ],
+            [ConventionGroup.Architecture] =
+            [
+                "action-verify-separation", "extension-placement", "layer-boundary", "no-assertion-in-test", "no-base-page",
+                "no-element-locator-extension", "no-http-in-test", "no-locator-in-test", "no-navigation-in-test",
+                "no-test-data-in-business-layer", "locator-visibility", "page-goto-owner", "test-base-class", "test-data-folder",
+                "test-data-pairing", "test-data-source",
+            ],
+            [ConventionGroup.Style] =
+            [
+                "anatomy-spacing", "async-naming", "category-vocabulary", "extension-naming", "locator-in-method-body",
+                "locator-naming", "test-class-naming",
+            ],
+        };
+
+        foreach (var (group, ids) in expected)
+        {
+            Assert.Equal(ids.Order(StringComparer.Ordinal), ConventionRules.All.Where(r => r.Group == group).Select(r => r.Id).Order(StringComparer.Ordinal));
+        }
+
+        Assert.All(ConventionRules.All, r => Assert.Equal(r.Group == ConventionGroup.Hard, r.Locked));
+    }
+
+    [Fact]
     public void Nothing_GivesTheDefaults()
     {
         var settings = ConventionSettings.Parse(null);
@@ -67,6 +104,16 @@ public class ConventionSettingsTests
     }
 
     [Fact]
+    public void Undecided_IsRead_AndChangesNoSeverity()
+    {
+        var settings = Parse("""{ "undecided": ["no-locator-in-test", "async-naming"] }""");
+
+        Assert.Equal(["no-locator-in-test", "async-naming"], settings.Undecided);
+        Assert.False(settings.IsOff("no-locator-in-test"));
+        Assert.Empty(ConventionSettings.Default.Undecided);
+    }
+
+    [Fact]
     public void EmptyLocatorSuffixes_AreAllowed()
     {
         Assert.Empty(Parse("""{ "names": { "locatorSuffixes": [] } }""").LocatorSuffixes);
@@ -89,6 +136,12 @@ public class ConventionSettingsTests
     [InlineData("""{ "names": { "testClassSuffix": "" } }""", "testClassSuffix")]
     [InlineData("""{ "names": { "verifyPrefix": 3 } }""", "verifyPrefix")]
     [InlineData("""{ "categories": ["smoke"], "other": 1 }""", "other")]
+    [InlineData("""{ "undecided": "async-naming" }""", "undecided")]
+    [InlineData("""{ "undecided": ["no-such-rule"] }""", "no-such-rule")]
+    [InlineData("""{ "undecided": ["no-hard-wait"] }""", "no-hard-wait")]
+    [InlineData("""{ "undecided": ["async-naming", "async-naming"] }""", "async-naming")]
+    [InlineData("""{ "undecided": ["async-naming"], "rules": { "async-naming": "off" } }""", "async-naming")]
+    [InlineData("""{ "undecided": [1] }""", "undecided")]
     public void InvalidSettings_ThrowNamingTheEntry(string json, string named)
     {
         var ex = Assert.Throws<ConventionException>(() => Parse(json));

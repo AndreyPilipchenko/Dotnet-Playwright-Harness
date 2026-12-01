@@ -124,6 +124,7 @@ public class InstallerTests
     [Theory]
     [InlineData("""{ "rules": { "no-hard-wait": "off" } }""", "no-hard-wait")]
     [InlineData("""{ "names": { "verifyPrefix": "" } }""", "verifyPrefix")]
+    [InlineData("""{ "undecided": ["secret-literal"] }""", "secret-literal")]
     public void InvalidConventionSettings_AreRefused_AndNothingIsWritten(string conventions, string named)
     {
         using var root = new TempDir();

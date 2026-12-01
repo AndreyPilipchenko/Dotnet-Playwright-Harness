@@ -125,6 +125,16 @@ public class ProjectProfileTests
     }
 
     [Fact]
+    public void Parse_ReturnsEachEntry_WithItsDecision()
+    {
+        var entries = ProjectProfile.Parse(Valid.Replace("- decision: fix", "- decision: Later", StringComparison.Ordinal));
+
+        Assert.Equal(
+            [("Page classes have no Page suffix", "keep"), ("Helpers live in Utils", "later")],
+            entries.Select(e => (e.Title, e.Decision)));
+    }
+
+    [Fact]
     public void Decision_IgnoresCase() => ProjectProfile.Validate(Valid.Replace("- Decision: keep", "- Decision: Keep", StringComparison.Ordinal));
 
     [Fact]
