@@ -162,7 +162,9 @@ internal static class Cli
             stdout.WriteLine(result.ClaudeMd switch
             {
                 ClaudeMdChange.Created => "CLAUDE.md: created",
-                ClaudeMdChange.Appended => result.Profile ? "CLAUDE.md: import lines added" : "CLAUDE.md: harness import line added",
+                ClaudeMdChange.Appended => "CLAUDE.md: harness import line added",
+                ClaudeMdChange.ProfileAppended => "CLAUDE.md: project profile import line added",
+                ClaudeMdChange.BothAppended => "CLAUDE.md: import lines added",
                 ClaudeMdChange.Unchanged => result.Profile ? "CLAUDE.md: already imports the harness and the project profile" : "CLAUDE.md: already imports the harness",
                 ClaudeMdChange.NotUtf8 => $"CLAUDE.md: not UTF-8, left unchanged. Save it as UTF-8 and re-run setup, or add {lines} by hand.",
                 _ => $"CLAUDE.md: could not be written, left unchanged. Add {lines} by hand.",

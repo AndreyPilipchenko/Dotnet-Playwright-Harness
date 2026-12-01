@@ -15,7 +15,7 @@ internal static class ConventionCommand
                                  --json                machine-readable output
                                  --fail-on-warn        exit 1 on new warnings too
                                  --write-baseline      record current findings as legacy (full scan only)
-                                 --list-rules          print the rules
+                                 --list-rules          print the rules, with this project's severity
                                Exit: 0 clean, 1 new failures, 2 nothing could be checked, 64 bad arguments.
         """;
 
@@ -49,18 +49,13 @@ internal static class ConventionCommand
             return ExitCodes.Usage;
         }
 
-        if (options.ListRules)
-        {
-            foreach (var rule in ConventionRules.All)
-            {
-                stdout.WriteLine($"{rule.Id,-32} {rule.Severity.ToString().ToUpperInvariant(),-5} {GroupName(rule.Group),-12} {(rule.Locked ? "LOCKED" : string.Empty),-6} {rule.Why}");
-            }
-
-            return ExitCodes.Ok;
-        }
-
         try
         {
+            if (options.ListRules)
+            {
+                return ListRules(options.Root, stdout, stderr);
+            }
+
             var report = ConventionChecker.Run(options.Root, options.Files, options.Changed ? options.BaseRef ?? "HEAD" : null);
 
             if (options.WriteBaseline)
@@ -88,6 +83,36 @@ internal static class ConventionCommand
             stderr.WriteLine("check-conventions: " + ex.Message);
             return ExitCodes.NotChecked;
         }
+    }
+
+    // The project's severities. When project.json can't be read the list still comes out with the
+    // harness defaults, because the settings errors send people here to look up rule ids.
+    private static int ListRules(string root, TextWriter stdout, TextWriter stderr)
+    {
+        var settings = ConventionSettings.Default;
+        string? error = null;
+        try
+        {
+            settings = ConventionChecker.LoadContext(Path.GetFullPath(root)).Settings;
+        }
+        catch (ConventionException ex)
+        {
+            error = ex.Message;
+        }
+
+        foreach (var rule in ConventionRules.All)
+        {
+            var severity = settings.IsOff(rule.Id) ? "OFF" : settings.SeverityOf(rule, rule.Severity).ToString().ToUpperInvariant();
+            stdout.WriteLine($"{rule.Id,-32} {severity,-5} {GroupName(rule.Group),-12} {(rule.Locked ? "LOCKED" : string.Empty),-6} {rule.Why}");
+        }
+
+        if (error is null)
+        {
+            return ExitCodes.Ok;
+        }
+
+        stderr.WriteLine($"check-conventions: {error} The list above shows the harness defaults.");
+        return ExitCodes.NotChecked;
     }
 
     private static string GroupName(ConventionGroup group) => group == ConventionGroup.AntiPattern ? "anti-pattern" : group.ToString().ToLowerInvariant();

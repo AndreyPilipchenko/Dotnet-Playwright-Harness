@@ -192,7 +192,7 @@ public class ClaudeMdTests
         using var root = new TempDir();
         root.Write("CLAUDE.md", $"# Team\r\n\r\n{Line}\r\n");
 
-        Assert.Equal(ClaudeMdChange.Appended, ClaudeMd.Ensure(PathIn(root), profile: true));
+        Assert.Equal(ClaudeMdChange.ProfileAppended, ClaudeMd.Ensure(PathIn(root), profile: true));
 
         Assert.Equal($"# Team\r\n\r\n{Line}\r\n\r\n{ProfileLine}\r\n", File.ReadAllText(PathIn(root)));
     }
@@ -203,9 +203,21 @@ public class ClaudeMdTests
         using var root = new TempDir();
         root.Write("CLAUDE.md", "# Team\n");
 
-        ClaudeMd.Ensure(PathIn(root), profile: true);
+        Assert.Equal(ClaudeMdChange.BothAppended, ClaudeMd.Ensure(PathIn(root), profile: true));
 
         Assert.Equal($"# Team\n\n{Line}\n{ProfileLine}\n", File.ReadAllText(PathIn(root)));
+    }
+
+    // The profile adjusts the harness instructions, so it is imported after them.
+    [Fact]
+    public void WithProfile_OnlyProfileLinePresent_InsertsTheHarnessLineBeforeIt()
+    {
+        using var root = new TempDir();
+        root.Write("CLAUDE.md", $"# Team\r\n\r\n{ProfileLine}\r\nMore notes\r\n");
+
+        Assert.Equal(ClaudeMdChange.Appended, ClaudeMd.Ensure(PathIn(root), profile: true));
+
+        Assert.Equal($"# Team\r\n\r\n{Line}\r\n{ProfileLine}\r\nMore notes\r\n", File.ReadAllText(PathIn(root)));
     }
 
     [Fact]

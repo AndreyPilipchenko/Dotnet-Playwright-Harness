@@ -38,13 +38,18 @@ internal static partial class Selectors
         return steps > MaxSteps;
     }
 
+    // "..", "../.." and "xpath=.." are Playwright's parent locator, not XPath copied from devtools.
     private static bool IsXPath(string part) =>
-        part.StartsWith('/') || part.StartsWith("(/", StringComparison.Ordinal) || part.StartsWith("..", StringComparison.Ordinal)
-        || part.StartsWith("xpath=", StringComparison.OrdinalIgnoreCase);
+        !Parent().IsMatch(part)
+        && (part.StartsWith('/') || part.StartsWith("(/", StringComparison.Ordinal) || part.StartsWith("..", StringComparison.Ordinal)
+            || part.StartsWith("xpath=", StringComparison.OrdinalIgnoreCase));
 
-    // Counts the CSS steps into steps; true when one step has two or more classes.
+    // Counts the CSS steps into steps; true when one step has two or more classes. In a selector list
+    // (a, b) each alternative is counted on its own and the longest one counts.
     private static bool CssChainsClasses(string text, ref int steps)
     {
+        var start = steps;
+        var longest = steps;
         var classes = 0;
         var inStep = false;
         var depth = 0;
@@ -54,11 +59,25 @@ internal static partial class Selectors
             var c = text[i];
             if (quote is not null)
             {
-                quote = c == quote ? null : quote;
+                quote = c == '\\' ? quote : c == quote ? null : quote;
+                i += c == '\\' ? 1 : 0;
                 continue;
             }
 
-            if (c is '\'' or '"')
+            if (c == '\\')
+            {
+                // An escaped character is part of the current name, never a separator or a class dot.
+                i++;
+            }
+            else if (depth == 0 && c == ',')
+            {
+                longest = Math.Max(longest, steps);
+                steps = start;
+                inStep = false;
+                classes = 0;
+                continue;
+            }
+            else if (c is '\'' or '"')
             {
                 quote = c;
             }
@@ -76,7 +95,7 @@ internal static partial class Selectors
                 classes = 0;
                 continue;
             }
-            else if (depth == 0 && c == '.' && i + 1 < text.Length && (char.IsLetter(text[i + 1]) || text[i + 1] is '_' or '-') && ++classes >= 2)
+            else if (depth == 0 && c == '.' && i + 1 < text.Length && (char.IsLetter(text[i + 1]) || text[i + 1] is '_' or '-' or '\u0001') && ++classes >= 2)
             {
                 return true;
             }
@@ -88,8 +107,12 @@ internal static partial class Selectors
             }
         }
 
+        steps = Math.Max(longest, steps);
         return false;
     }
+
+    [GeneratedRegex(@"^(xpath=)?\.\.(/\.\.)*$", RegexOptions.IgnoreCase)]
+    private static partial Regex Parent();
 
     // An engine prefix such as text=, css=, internal:role= or data-testid=.
     [GeneratedRegex(@"^([A-Za-z_:-]+)=")]
