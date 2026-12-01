@@ -172,4 +172,48 @@ public class ClaudeMdTests
         Assert.Equal(ClaudeMdChange.Created, result.ClaudeMd);
         Assert.True(File.Exists(PathIn(root)));
     }
+
+    private const string ProfileLine = "@.harness/project-profile.md";
+
+    [Fact]
+    public void WithProfile_NoFile_IsCreated_WithBothLines()
+    {
+        using var root = new TempDir();
+
+        Assert.Equal(ClaudeMdChange.Created, ClaudeMd.Ensure(PathIn(root), profile: true));
+
+        var lines = File.ReadAllLines(PathIn(root));
+        Assert.Equal([Line, ProfileLine], lines[^2..]);
+    }
+
+    [Fact]
+    public void WithProfile_HarnessLinePresent_AppendsOnlyTheProfileLine_InTheFilesLineEndings()
+    {
+        using var root = new TempDir();
+        root.Write("CLAUDE.md", $"# Team\r\n\r\n{Line}\r\n");
+
+        Assert.Equal(ClaudeMdChange.Appended, ClaudeMd.Ensure(PathIn(root), profile: true));
+
+        Assert.Equal($"# Team\r\n\r\n{Line}\r\n\r\n{ProfileLine}\r\n", File.ReadAllText(PathIn(root)));
+    }
+
+    [Fact]
+    public void WithProfile_NoLines_AppendsBoth()
+    {
+        using var root = new TempDir();
+        root.Write("CLAUDE.md", "# Team\n");
+
+        ClaudeMd.Ensure(PathIn(root), profile: true);
+
+        Assert.Equal($"# Team\n\n{Line}\n{ProfileLine}\n", File.ReadAllText(PathIn(root)));
+    }
+
+    [Fact]
+    public void WithProfile_BothLinesPresent_IsUnchanged()
+    {
+        using var root = new TempDir();
+        root.Write("CLAUDE.md", $"# Team\n\n{ProfileLine}\n{Line}\n");
+
+        Assert.Equal(ClaudeMdChange.Unchanged, ClaudeMd.Ensure(PathIn(root), profile: true));
+    }
 }

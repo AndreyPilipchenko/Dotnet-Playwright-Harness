@@ -18,6 +18,16 @@ public class ClaudeMdTemplateTests
     }
 
     [Fact]
+    public void Template_NamesTheProfile_AndWhatItCanOverride()
+    {
+        var text = Text;
+
+        Assert.Contains(Harness.Tools.Installing.ProjectProfile.RelativePath, text, StringComparison.Ordinal);
+        Assert.Contains("iron laws", text, StringComparison.Ordinal);
+        Assert.Contains("locked rule", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Template_NamesTheBranchPrefixes()
     {
         var text = Text;

@@ -40,6 +40,7 @@ Look for each of these, added or changed by this diff:
 | Exemption | a new `// conventions-ok:` |
 | Baseline | any change to `.harness/conventions-baseline.json` |
 | Project conventions | any change to `conventions.rules` or `conventions.names` in `.harness/project.json`: a rule switched off or set to `warn`, or a name that lets more code through |
+| Project profile | a new `keep` entry or a removed `fix` entry in `.harness/project-profile.md`, or the `@.harness/project-profile.md` line added to `CLAUDE.md` |
 | Bug link | a new `bug:<id>` category on a test |
 
 A pattern can't see everything. Read the diff for what it hides.

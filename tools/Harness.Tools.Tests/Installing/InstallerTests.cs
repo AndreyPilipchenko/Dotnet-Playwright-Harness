@@ -491,4 +491,92 @@ public class InstallerTests
         Assert.Equal(ExitCodes.Failed, code);
         Assert.Contains("jest", io.Err.ToString(), StringComparison.Ordinal);
     }
+
+    // ── project profile ──────────────────────────────────────────────────
+
+    private const string Profile = "### Pages have no suffix\n- Section: 2\n- Decision: keep\n- Example: `Login`\n";
+
+    [Fact]
+    public void Profile_IsImported_NextToTheHarness()
+    {
+        using var root = new TempDir();
+        root.Write(".harness/project-profile.md", Profile);
+
+        Install(root);
+
+        var lines = File.ReadAllLines(root.Combine("CLAUDE.md"));
+        Assert.Contains("@.harness/templates/CLAUDE.harness.md", lines);
+        Assert.Contains("@.harness/project-profile.md", lines);
+    }
+
+    [Fact]
+    public void NoProfile_ImportsOnlyTheHarness()
+    {
+        using var root = new TempDir();
+
+        Install(root);
+
+        Assert.DoesNotContain("project-profile", File.ReadAllText(root.Combine("CLAUDE.md")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void InvalidProfile_IsRefused_AndNothingIsWritten()
+    {
+        using var root = new TempDir();
+        root.Write(".harness/project-profile.md", Profile.Replace("Section: 2", "Section: 4", StringComparison.Ordinal));
+
+        var ex = Assert.Throws<InstallException>(() => Install(root));
+
+        Assert.Contains(".harness/project-profile.md line 2", ex.Message, StringComparison.Ordinal);
+        Assert.False(ProjectJsonExists(root));
+        Assert.False(File.Exists(root.Combine(".claude", "settings.json")));
+        Assert.False(File.Exists(root.Combine("CLAUDE.md")));
+    }
+
+    [Fact]
+    public void UnreadableProfile_IsRefused_WithAMessage()
+    {
+        using var root = new TempDir();
+        root.Write(".harness/project-profile.md", Profile);
+        using var held = new FileStream(root.Combine(".harness", "project-profile.md"), FileMode.Open, FileAccess.Read, FileShare.None);
+
+        var ex = Assert.Throws<InstallException>(() => Install(root));
+
+        Assert.Contains(".harness/project-profile.md", ex.Message, StringComparison.Ordinal);
+        Assert.False(ProjectJsonExists(root));
+    }
+
+    [Fact]
+    public void Cli_Install_WithProfile_ReportsTheImportLines()
+    {
+        using var root = new TempDir();
+        root.Write("CLAUDE.md", "# Team\n");
+        root.Write(".harness/project-profile.md", Profile);
+        var io = new Console3();
+
+        Cli.Run(["install", "--root", root.Path, "--framework", "nunit", "--name", "Acme.Shop", "--settings-template", Template], io.In, io.Out, io.Err);
+
+        Assert.Contains("CLAUDE.md: import lines added", io.Out.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Cli_Install_WithProfile_UnwritableClaudeMd_NamesBothLines()
+    {
+        using var root = new TempDir();
+        root.Write("CLAUDE.md", "# Team\n");
+        root.Write(".harness/project-profile.md", Profile);
+        File.SetAttributes(root.Combine("CLAUDE.md"), FileAttributes.ReadOnly);
+        var io = new Console3();
+        try
+        {
+            Cli.Run(["install", "--root", root.Path, "--framework", "nunit", "--name", "Acme.Shop", "--settings-template", Template], io.In, io.Out, io.Err);
+        }
+        finally
+        {
+            File.SetAttributes(root.Combine("CLAUDE.md"), FileAttributes.Normal);
+        }
+
+        Assert.Contains("@.harness/templates/CLAUDE.harness.md", io.Out.ToString(), StringComparison.Ordinal);
+        Assert.Contains("@.harness/project-profile.md", io.Out.ToString(), StringComparison.Ordinal);
+    }
 }

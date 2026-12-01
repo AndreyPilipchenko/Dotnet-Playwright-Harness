@@ -110,6 +110,15 @@ Spiked 2026-11-30 on the adoption pilot, demo-csharp `PlaywrightExamples` (bb242
 - **`"conventions": { "names": { "testMethodAsync": false } }`:** `async-naming` drops from 26 to 3. The 3 left are setup methods in `TestBase.cs` (lines 81, 168, 341), which are not test methods. The other six rules are unchanged. `--write-baseline` then records 157 findings, and the backlog's `async-naming` row shows 3.
 - **`"rules": { "no-hard-wait": "off" }`:** `check-conventions` exits 2 with "sets "no-hard-wait", a locked rule", and `.harness/setup.ps1` fails at its install step with the same message.
 
+### Adoption pilot, iteration 4 (project profile)
+
+2026-12-01, a copy of the iteration 3 pilot (`testMethodAsync: false`, baseline written), harness from `harness/adopt-profile`.
+
+- **A two-entry profile** (`keep`: test methods without `Async`, §2; `fix`: locators inside tests, §3), then `scripts/setup.ps1 -Target <copy>`: exit 0, `CLAUDE.md: import lines added`, and `CLAUDE.md` ends with `@.harness/templates/CLAUDE.harness.md`, a blank line and `@.harness/project-profile.md`. A re-run of `.harness/setup.ps1` prints `already imports the harness and the project profile`.
+- **`Section: 4`** and **a sentence naming `no-hard-wait`**: `.harness/setup.ps1` fails at its install step with `.harness/project-profile.md line 13: Section '4' is not 2 (Naming) or 3 (Class anatomy)…` and `line 19: names the locked rule no-hard-wait…`. `settings.json`, `project.json` and `CLAUDE.md` are byte-identical afterwards.
+- `check-conventions` is unaffected: `0 failures, 0 warnings, 157 legacy`, as in iteration 3. The profile is read only by Claude and by install.
+- Not checked: whether Claude follows the profile in a session. Nested `claude -p` loads no `CLAUDE.md`, so this needs an interactive session in the copy.
+
 ## Output that `hook post-shell` and `ci-summary` must parse
 
 | | Native MTP | VSTest (legacy projects) |

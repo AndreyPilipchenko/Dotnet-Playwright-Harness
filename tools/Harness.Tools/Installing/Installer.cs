@@ -16,6 +16,9 @@ internal sealed record InstallResult(string ProjectJson, string Settings, int Ha
 {
     /// <summary>The project's own test projects, read on a first install; null otherwise.</summary>
     public ExistingProject? Adopted { get; init; }
+
+    /// <summary>Whether <c>.harness/project-profile.md</c> exists, so CLAUDE.md should import it too.</summary>
+    public bool Profile { get; init; }
 }
 
 internal sealed class InstallException(string message) : Exception(message);
@@ -82,6 +85,23 @@ internal static partial class Installer
             throw new InstallException(ex.Message);
         }
 
+        var profilePath = Path.Combine(root, ProjectProfile.RelativePath);
+        var profile = File.Exists(profilePath);
+        if (profile)
+        {
+            string profileText;
+            try
+            {
+                profileText = File.ReadAllText(profilePath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new InstallException($"{ProjectProfile.RelativePath} could not be read: {ex.Message}");
+            }
+
+            ProjectProfile.Validate(profileText);
+        }
+
         if (project["runner"] is { } runner && !(runner is JsonValue value && value.TryGetValue<string>(out var text) && text is "mtp" or "vstest"))
         {
             throw new InstallException($".harness/project.json has \"runner\": {runner.ToJsonString()}. Use \"mtp\" (the default) or \"vstest\".");
@@ -99,9 +119,9 @@ internal static partial class Installer
         Write(projectPath, project.ToJsonString(Indented));
         Write(settingsPath, settings.ToJsonString(Indented));
         UpdateGitignore(Path.Combine(root, ".harness", ".gitignore"));
-        var claudeMd = ClaudeMd.Ensure(Path.Combine(root, "CLAUDE.md"));
+        var claudeMd = ClaudeMd.Ensure(Path.Combine(root, "CLAUDE.md"), profile);
 
-        return new InstallResult(projectPath, settingsPath, CountHandlers(template), userHandlers, claudeMd) { Adopted = adopted };
+        return new InstallResult(projectPath, settingsPath, CountHandlers(template), userHandlers, claudeMd) { Adopted = adopted, Profile = profile };
     }
 
     /// <summary>Takes the framework and target framework from the project's own test projects; a given option must agree with them.</summary>

@@ -24,17 +24,21 @@ internal static class ClaudeMd
 {
     public const string ImportLine = "@.harness/templates/CLAUDE.harness.md";
 
+    public const string ProfileImportLine = "@" + ProjectProfile.RelativePath;
+
     private const string Heading = "# Project instructions";
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    public static ClaudeMdChange Ensure(string path)
+    /// <summary>Appends each missing import line: the harness line, and the profile line when <paramref name="profile"/> is set.</summary>
+    public static ClaudeMdChange Ensure(string path, bool profile = false)
     {
+        string[] wanted = profile ? [ImportLine, ProfileImportLine] : [ImportLine];
         try
         {
             if (!File.Exists(path))
             {
-                File.WriteAllText(path, $"{Heading}\n\n{ImportLine}\n", StrictUtf8);
+                File.WriteAllText(path, $"{Heading}\n\n{string.Join('\n', wanted)}\n", StrictUtf8);
                 return ClaudeMdChange.Created;
             }
 
@@ -45,12 +49,13 @@ internal static class ClaudeMd
                 return ClaudeMdChange.NotUtf8;
             }
 
-            if (HasImport(text))
+            var missing = wanted.Where(line => !HasLine(text, line)).ToList();
+            if (missing.Count == 0)
             {
                 return ClaudeMdChange.Unchanged;
             }
 
-            File.WriteAllText(path, text + Addition(text), new UTF8Encoding(encoderShouldEmitUTF8Identifier: bom));
+            File.WriteAllText(path, text + Addition(text, missing), new UTF8Encoding(encoderShouldEmitUTF8Identifier: bom));
             return ClaudeMdChange.Appended;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -59,7 +64,9 @@ internal static class ClaudeMd
         }
     }
 
-    public static bool HasImport(string text) => text.Split('\n').Any(line => line.Trim() == ImportLine);
+    public static bool HasImport(string text) => HasLine(text, ImportLine);
+
+    private static bool HasLine(string text, string wanted) => text.Split('\n').Any(line => line.Trim() == wanted);
 
     /// <summary>Whether the project's CLAUDE.md imports the harness instructions; false when it can't be read.</summary>
     public static bool Imports(string path)
@@ -90,7 +97,7 @@ internal static class ClaudeMd
         return !text.Contains('\0', StringComparison.Ordinal);
     }
 
-    private static string Addition(string text)
+    private static string Addition(string text, List<string> lines)
     {
         var newline = NewlineOf(text);
         var addition = new StringBuilder();
@@ -107,7 +114,12 @@ internal static class ClaudeMd
             }
         }
 
-        return addition.Append(ImportLine).Append(newline).ToString();
+        foreach (var line in lines)
+        {
+            addition.Append(line).Append(newline);
+        }
+
+        return addition.ToString();
     }
 
     private static string NewlineOf(string text)
