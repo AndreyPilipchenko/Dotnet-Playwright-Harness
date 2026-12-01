@@ -14,12 +14,17 @@ internal static partial class ProjectProfile
 
     private static readonly string[] Fields = ["Section", "Decision", "Example"];
 
-    public static void Validate(string text)
+    public static void Validate(string text) => Parse(text);
+
+    /// <summary>The entries of a valid profile; throws <see cref="InstallException"/> naming the line otherwise.</summary>
+    public static IReadOnlyList<ProfileEntry> Parse(string text)
     {
         var lines = text.ReplaceLineEndings("\n").Split('\n');
         var locked = ConventionRules.All.Where(r => r.Locked).Select(r => r.Id).ToList();
-        var entries = 0;
+        List<ProfileEntry> entries = [];
         var heading = 0;
+        var title = string.Empty;
+        var decision = string.Empty;
         Dictionary<string, int> seen = [];
         var fenced = false;
 
@@ -49,10 +54,10 @@ internal static partial class ProjectProfile
 
             if (line.StartsWith('#'))
             {
-                CheckComplete(heading, seen);
+                Complete(heading, title, decision, seen, entries);
                 var entry = line.StartsWith("### ", StringComparison.Ordinal);
-                entries += entry ? 1 : 0;
                 heading = entry ? number : 0;
+                title = entry ? line[4..].Trim() : string.Empty;
                 seen = [];
                 continue;
             }
@@ -79,27 +84,39 @@ internal static partial class ProjectProfile
             {
                 case "Section" when !StyleSection().IsMatch(value):
                     throw Error(number, $"Section '{value}' is not 2 (Naming) or 3 (Class anatomy). A profile overrides only those style sections.");
-                case "Decision" when value.ToLowerInvariant() is not ("keep" or "fix"):
-                    throw Error(number, $"Decision '{value}' is not keep or fix.");
+                case "Decision" when value.ToLowerInvariant() is not ("keep" or "fix" or "later"):
+                    throw Error(number, $"Decision '{value}' is not keep, fix or later.");
+                case "Decision":
+                    decision = value.ToLowerInvariant();
+                    break;
                 case "Example" when value.Length == 0:
                     throw Error(number, "Example is empty; give one real instance from the project.");
             }
         }
 
-        CheckComplete(heading, seen);
-        if (entries == 0)
+        Complete(heading, title, decision, seen, entries);
+        if (entries.Count == 0)
         {
             throw new InstallException($"{RelativePath} has no entries (### headings). Delete it, or add an entry.");
         }
+
+        return entries;
     }
 
-    private static void CheckComplete(int heading, Dictionary<string, int> seen)
+    private static void Complete(int heading, string title, string decision, Dictionary<string, int> seen, List<ProfileEntry> entries)
     {
+        if (heading == 0)
+        {
+            return;
+        }
+
         var missing = Fields.Where(f => !seen.ContainsKey(f)).ToList();
-        if (heading > 0 && missing.Count > 0)
+        if (missing.Count > 0)
         {
             throw Error(heading, $"the entry has no {string.Join(", ", missing)} line. Each entry needs - Section:, - Decision: and - Example:.");
         }
+
+        entries.Add(new ProfileEntry(title, decision));
     }
 
     private static InstallException Error(int line, string problem) => new($"{RelativePath} line {line}: {problem}");
@@ -110,3 +127,8 @@ internal static partial class ProjectProfile
     [GeneratedRegex(@"^§?\s*[23](\s+\S.*)?$")]
     private static partial Regex StyleSection();
 }
+
+/// <summary>One profile entry.</summary>
+/// <param name="Title">The text of its <c>### </c> heading.</param>
+/// <param name="Decision">keep, fix or later, lower case.</param>
+internal sealed record ProfileEntry(string Title, string Decision);

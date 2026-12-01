@@ -119,6 +119,16 @@ Spiked 2026-11-30 on the adoption pilot, demo-csharp `PlaywrightExamples` (bb242
 - `check-conventions` is unaffected: `0 failures, 0 warnings, 157 legacy`, as in iteration 3. The profile is read only by Claude and by install.
 - Not checked: whether Claude follows the profile in a session. Nested `claude -p` loads no `CLAUDE.md`, so this needs an interactive session in the copy.
 
+### Adoption pilot, iteration 5 (convention survey and the question flow)
+
+2026-12-01, a copy of the pilot with only the iteration 1 `layout` (no conventions, profile or baseline), harness from `harness/adopt-surveyor`. The surveyor ran as a general-purpose agent following `.claude/agents/convention-surveyor.md`, because a new agent type loads only after a restart.
+
+- **Counts:** the survey matches `check-conventions` exactly: 154 failures and 26 warnings over 7 rules (`no-locator-in-test` 83, `no-assertion-in-test` 35, `async-naming` 26, `test-without-verify` 23, `no-console-output` 5, `test-data-pairing` 5, `no-navigation-in-test` 3). Each rule is in the group `--list-rules` gives it. No hard findings.
+- **Layout gaps:** 53 `.cs` files in the Selenium and Appium folders, correctly read as out of scope (none references Microsoft.Playwright).
+- **Proposals:** keep `testMethodAsync: false` (none of 23 test methods ends in Async; the 3 hook methods stay as findings). It proposed keep for `no-locator-in-test`, `no-assertion-in-test` and `test-data-pairing` too, because every test is a flat script, and flagged that together they switch off the page-object layer. The agent and the playbook now ask such rules as one decision. Two written-only `fix` entries: `LoginAsync` on the base test class, and `Expect` wrappers repeated in each test class.
+- **Answers written** (keep `testMethodAsync`, adopt `no-locator-in-test`, `undecided: ["no-assertion-in-test"]`, one profile `fix` and one `later`): `.harness/setup.ps1` exit 0 and adds the profile import; `--write-baseline` records 157 findings, and `migration.md` starts with `## Undecided` listing `no-assertion-in-test`: 35 findings and the `later` entry's title. Then `check-conventions`: `0 failures, 0 warnings, 157 legacy`.
+- **Found by the survey, not fixed here:** `secret-literal` doesn't flag the demo password `secret_sauce` in two tests and as a default parameter in `TestBase.cs`; and the try/catch and locators in `TestBase.cs` escape the rules because the file is in `setup`.
+
 ## Output that `hook post-shell` and `ci-summary` must parse
 
 | | Native MTP | VSTest (legacy projects) |

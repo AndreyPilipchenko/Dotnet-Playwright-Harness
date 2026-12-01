@@ -72,6 +72,7 @@ public partial class AgentDefinitionTests
     [InlineData("suite-runner")]
     [InlineData("findings-verifier")]
     [InlineData("failure-investigator")]
+    [InlineData("convention-surveyor")]
     public void ReadOnlyAgent_CannotEditOrWrite(string agent)
     {
         var path = Path.Combine(AgentsRoot, agent + ".md");

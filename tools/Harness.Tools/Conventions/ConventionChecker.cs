@@ -89,6 +89,7 @@ internal static class ConventionChecker
             throw new ConventionException($"These findings cannot be baselined and must be fixed first: {where}.");
         }
 
+        var backlog = Backlog(report.Findings, LoadContext(root).Settings.Undecided, Later(root));
         var entries = new JsonArray();
         foreach (var f in report.Findings)
         {
@@ -104,18 +105,59 @@ internal static class ConventionChecker
         var path = Path.Combine(Path.GetFullPath(root), BaselineRelativePath);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, document.ToJsonString(Indented) + Environment.NewLine);
-        File.WriteAllText(Path.Combine(Path.GetFullPath(root), MigrationRelativePath), Backlog(report.Findings));
+        File.WriteAllText(Path.Combine(Path.GetFullPath(root), MigrationRelativePath), backlog);
         return path;
     }
 
-    /// <summary>The baselined findings by rule, most first, for people to work through.</summary>
-    private static string Backlog(IReadOnlyList<Finding> findings)
+    /// <summary>Titles of the profile's <c>later</c> entries; an invalid profile stops the baseline.</summary>
+    private static List<string> Later(string root)
+    {
+        var path = Path.Combine(Path.GetFullPath(root), Installing.ProjectProfile.RelativePath);
+        if (!File.Exists(path))
+        {
+            return [];
+        }
+
+        try
+        {
+            return [.. Installing.ProjectProfile.Parse(File.ReadAllText(path)).Where(e => e.Decision == "later").Select(e => e.Title)];
+        }
+        catch (Installing.InstallException ex)
+        {
+            throw new ConventionException(ex.Message);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new ConventionException($"{Installing.ProjectProfile.RelativePath} could not be read: {ex.Message}");
+        }
+    }
+
+    /// <summary>The baselined findings by rule, most first, for people to work through; open decisions first.</summary>
+    private static string Backlog(IReadOnlyList<Finding> findings, IReadOnlyList<string> undecided, List<string> later)
     {
         var text = new StringBuilder();
         text.AppendLine("# Convention backlog").AppendLine();
         text.AppendLine($"Findings recorded as legacy in `{BaselineRelativePath}`. They don't fail `check-conventions`, but new code must not");
         text.AppendLine("repeat them. Fix them over time (run-impl-loop), then run `check-conventions --write-baseline` again.");
         text.AppendLine("That command rewrites this file, so don't edit it by hand.").AppendLine();
+        if (undecided.Count > 0 || later.Count > 0)
+        {
+            text.AppendLine("## Undecided").AppendLine();
+            text.AppendLine("Left open at adoption: keep the project's way or adopt the harness's. Until decided, the harness's applies.").AppendLine();
+            foreach (var id in undecided)
+            {
+                var count = findings.Count(f => f.Rule == id);
+                text.AppendLine($"- `{id}`: {count} finding{(count == 1 ? string.Empty : "s")}");
+            }
+
+            foreach (var title in later)
+            {
+                text.AppendLine($"- Profile: {title}");
+            }
+
+            text.AppendLine();
+        }
+
         if (findings.Count == 0)
         {
             return text.AppendLine("No legacy findings.").ToString();

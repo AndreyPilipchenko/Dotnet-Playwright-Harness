@@ -19,14 +19,16 @@ internal delegate IEnumerable<Finding> RepositoryCheck(ConventionRule rule, Rule
 internal sealed record ConventionRule(
     string Id,
     Severity Severity,
+    ConventionGroup Group,
     string Why,
     IReadOnlyCollection<Layer> Layers,
     FileCheck? File,
     RepositoryCheck? Repository = null,
     bool Exemptable = true,
-    bool Baselinable = true,
-    bool Locked = false)
+    bool Baselinable = true)
 {
+    public bool Locked => Group == ConventionGroup.Hard;
+
     public RuleKind Kind => File is null ? RuleKind.Repository : RuleKind.File;
 
     public bool AppliesTo(Layer layer) => File is not null && Layers.Contains(layer);

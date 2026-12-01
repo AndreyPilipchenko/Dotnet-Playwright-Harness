@@ -17,8 +17,8 @@ before any file changes: test cases, automation, failing tests, reviews, reports
 
 When `CLAUDE.md` also imports `.harness/project-profile.md`, the project keeps some conventions of its
 own. Each entry there overrides design-conventions section 2 (Naming) or 3 (Class anatomy): follow a
-`keep` entry over the harness, and don't copy the old code that a `fix` entry describes. A profile never
-overrides the iron laws or a locked rule.
+`keep` entry over the harness, and don't copy the old code that a `fix` entry describes. A `later` entry
+is not decided yet: follow the harness meanwhile. A profile never overrides the iron laws or a locked rule.
 
 ## Git
 

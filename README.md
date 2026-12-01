@@ -6,7 +6,7 @@ A [Claude Code](https://claude.com/claude-code) harness for building Playwright 
 
 ## What it contains
 
-- **Skills and agents** (`.claude/`): 34 skills and 9 agents. They cover conventions for page, Api and test classes, locators, test data and assertions, a QA lifecycle (requirements, test cases, test plans, bug reports, traceability), automating and maintaining tests, reviews, reporting, CI, chaos testing, and Jira, Xray and Confluence.
+- **Skills and agents** (`.claude/`): 34 skills and 10 agents. They cover conventions for page, Api and test classes, locators, test data and assertions, a QA lifecycle (requirements, test cases, test plans, bug reports, traceability), automating and maintaining tests, reviews, reporting, CI, chaos testing, and Jira, Xray and Confluence.
 - **`Harness.Tools`** (`tools/Harness.Tools/`): a C# console app with the Claude Code hooks and the commands below.
 - **Templates** (`templates/`): rendered into a walking skeleton for the chosen test framework, and optionally into GitHub Actions workflows and a chaos layer.
 - **Docs** (`docs/`): see [Documentation](#documentation).

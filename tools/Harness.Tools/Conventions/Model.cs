@@ -6,6 +6,22 @@ internal enum Severity
     Warn,
 }
 
+/// <summary>What kind of convention a rule guards; it decides how adoption asks about the rule's findings.</summary>
+internal enum ConventionGroup
+{
+    /// <summary>Locked: no project setting can change it.</summary>
+    Hard,
+
+    /// <summary>Code that works but misleads or breaks under load; recorded as a problem to fix, not a choice.</summary>
+    AntiPattern,
+
+    /// <summary>Where code lives and what each layer may do; a project may keep its own.</summary>
+    Architecture,
+
+    /// <summary>Names and layout of code; a project may keep its own.</summary>
+    Style,
+}
+
 internal enum RuleKind
 {
     /// <summary>Checks one C# file at a time.</summary>

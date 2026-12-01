@@ -310,6 +310,7 @@ These differences are settled. Do not reintroduce the TypeScript form.
 - A project can also keep conventions that no rule checks in `.harness/project-profile.md`, which its `CLAUDE.md` imports. Each entry overrides §2 or §3 only:
   - `Decision: keep`: follow the project's way, not this file.
   - `Decision: fix`: follow this file; the existing code that differs is legacy, so don't copy it.
+  - `Decision: later`: not decided yet; follow this file meanwhile. `conventions.undecided` in `.harness/project.json` does the same for a rule.
   - The profile never overrides §4 or a locked rule; install refuses one that names a locked rule.
 
 ## 11. Review checklist

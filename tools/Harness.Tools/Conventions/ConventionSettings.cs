@@ -16,11 +16,14 @@ internal sealed record ConventionSettings(
     string TestClassSuffix,
     string VerifyPrefix)
 {
-    private static readonly string[] Keys = ["categories", "rules", "names"];
+    private static readonly string[] Keys = ["categories", "rules", "names", "undecided"];
     private static readonly string[] NameKeys = ["testMethodAsync", "locatorSuffixes", "testClassSuffix", "verifyPrefix"];
 
     public static ConventionSettings Default { get; } =
         new(new Dictionary<string, Severity?>(), TestMethodAsync: true, ConventionRules.DefaultLocatorSuffixes, "Tests", "Verify");
+
+    /// <summary>Rules whose keep-or-adopt question the user left open; they run as the harness defines them.</summary>
+    public IReadOnlyList<string> Undecided { get; init; } = [];
 
     public bool IsOff(string id) => Rules.TryGetValue(id, out var severity) && severity is null;
 
@@ -46,12 +49,49 @@ internal sealed record ConventionSettings(
             throw Invalid($"\"conventions\" has the unknown key \"{unknownKey}\". Use {string.Join(", ", Keys)}.");
         }
 
+        var rules = ParseRules(root["rules"]);
         return new ConventionSettings(
-            ParseRules(root["rules"]),
+            rules,
             Names(root, "testMethodAsync") is { } async ? Bool(async, "testMethodAsync") : Default.TestMethodAsync,
             Names(root, "locatorSuffixes") is { } suffixes ? Suffixes(suffixes) : Default.LocatorSuffixes,
             Names(root, "testClassSuffix") is { } suffix ? Text(suffix, "testClassSuffix") : Default.TestClassSuffix,
-            Names(root, "verifyPrefix") is { } prefix ? Text(prefix, "verifyPrefix") : Default.VerifyPrefix);
+            Names(root, "verifyPrefix") is { } prefix ? Text(prefix, "verifyPrefix") : Default.VerifyPrefix)
+        {
+            Undecided = ParseUndecided(root["undecided"], rules),
+        };
+    }
+
+    private static List<string> ParseUndecided(JsonNode? node, Dictionary<string, Severity?> rules)
+    {
+        List<string> ids = [];
+        if (node is null)
+        {
+            return ids;
+        }
+
+        if (node is not JsonArray items || !items.All(i => i is JsonValue v && v.TryGetValue<string>(out _)))
+        {
+            throw Invalid("\"conventions.undecided\" must be an array of rule ids.");
+        }
+
+        foreach (var id in items.Select(i => i!.GetValue<string>()))
+        {
+            var rule = ConventionRules.All.FirstOrDefault(r => r.Id == id)
+                ?? throw Invalid($"\"conventions.undecided\" names \"{id}\", which is not a rule. See check-conventions --list-rules.");
+            if (rule.Locked)
+            {
+                throw Invalid($"\"conventions.undecided\" names \"{id}\", a locked rule. There is nothing to decide about it.");
+            }
+
+            if (ids.Contains(id, StringComparer.Ordinal) || rules.ContainsKey(id))
+            {
+                throw Invalid($"\"conventions.undecided\" names \"{id}\" twice, or it is also set in \"conventions.rules\". A rule is either decided or not.");
+            }
+
+            ids.Add(id);
+        }
+
+        return ids;
     }
 
     private static Dictionary<string, Severity?> ParseRules(JsonNode? node)
