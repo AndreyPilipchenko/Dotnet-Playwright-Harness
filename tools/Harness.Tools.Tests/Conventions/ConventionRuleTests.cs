@@ -48,6 +48,8 @@ public class ConventionRuleTests
         { "hard-coded-app-url", PagePath, "class LoginPage\n{\n    public Task NavigateAsync() => _page.GotoAsync(\"https://shop.example/login\"); // <-\n}" },
         { "hard-coded-app-url", ApiPath, "class UsersApi\n{\n    async Task XAsync()\n    {\n        var response = await _request.GetAsync(\"https://api.shop.example/users\"); // <-\n    }\n}" },
         { "hard-coded-app-url", SetupPath, "abstract class UiTest\n{\n    static BrowserNewContextOptions Options() => new()\n    {\n        BaseURL = \"https://staging.shop.example\", // <-\n    };\n}" },
+        { "hard-coded-app-url", ApiPath, "class UsersApi\n{\n    void X()\n    {\n        _client.BaseAddress = new Uri(\"https://api.shop.example\"); // <-\n    }\n}" },
+        { "hard-coded-app-url", TestPath, "class OrdersTests\n{\n    async Task XAsync()\n    {\n        await Page.GotoAsync($\"https://shop.example/orders/{id}\"); // <-\n    }\n}" },
 
         { "page-goto-owner", PagePath, "class LoginPage\n{\n    public async Task OpenSettingsAsync()\n    {\n        await _page.GotoAsync(\"/settings\"); // <-\n    }\n}" },
 
@@ -59,6 +61,7 @@ public class ConventionRuleTests
         { "brittle-selector", PagePath, "class LoginPage\n{\n    private ILocator SaveButton => _page.Locator(\"//form/div[3]/button\"); // <-\n}" },
         { "brittle-selector", PagePath, "class LoginPage\n{\n    private ILocator SaveButton => _page.Locator(\".btn.btn-primary.col-md-3\"); // <-\n}" },
         { "brittle-selector", TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        await Page.Locator(\"#main div ul li a span\").ClickAsync(); // <-\n    }\n}" },
+        { "brittle-selector", PagePath, "class CardPage\n{\n    private ILocator Card(string state) => _page.Locator($\"div.card.{state}\"); // <-\n}" },
 
         { "no-console-output", TestPath, "class LoginTests\n{\n    void X()\n    {\n        Console.WriteLine(\"x\"); // <-\n    }\n}" },
         { "no-console-output", PagePath, "class LoginPage\n{\n    void X()\n    {\n        Debug.WriteLine(\"x\"); // <-\n    }\n}" },
@@ -78,6 +81,10 @@ public class ConventionRuleTests
         { "credential-literal", TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        await Page.Locator(\"[data-test='password']\").FillAsync(\"secret_sauce\"); // <-\n    }\n}" },
         { "credential-literal", PagePath, "class LoginPage\n{\n    async Task XAsync()\n    {\n        await PasswordInput.FillAsync(\"secret_sauce\"); // <-\n    }\n}" },
         { "credential-literal", PagePath, "class LoginPage\n{\n    private string Token { get; } = \"abc-123\"; // <-\n}" },
+        { "credential-literal", TestPath, "class LoginTests\n{\n    void X()\n    {\n        var c = new Credentials { Password = \"secret_sauce\" }; // <-\n    }\n}" },
+        { "credential-literal", TestPath, "class LoginTests\n{\n    void X()\n    {\n        password = \"secret_sauce\"; // <-\n    }\n}" },
+        { "credential-literal", PagePath, "class LoginPage\n{\n    private string Password => \"secret_sauce\"; // <-\n}" },
+        { "credential-literal", PagePath, "class LoginPage\n{\n    private const string Password = \"PASSWORD\"; // <-\n}" },
 
         { "test-data-pairing", TestPath, "public class LoginTests // <-\n{\n    [Test]\n    public Task LogsInAsync() => Task.CompletedTask;\n}" },
 
@@ -167,6 +174,7 @@ public class ConventionRuleTests
         { "hard-coded-app-url", TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        await Page.WaitForURLAsync(\"**/inventory.html\");\n        await Page.GotoAsync($\"{BaseUrl}/cart\");\n        await Page.GotoAsync(BaseUrl + \"/cart\");\n    }\n}" },
         { "hard-coded-app-url", SetupPath, "abstract class UiTest\n{\n    static BrowserNewContextOptions Options() => new()\n    {\n        BaseURL = Environment.GetEnvironmentVariable(\"BASE_URL\"),\n    };\n}" },
         { "hard-coded-app-url", SetupPath, "abstract class TestBase\n{\n    private static readonly string SauceUrl = \"https://ondemand.saucelabs.com\";\n}" },
+        { "hard-coded-app-url", ApiPath, "class UsersApi\n{\n    async Task XAsync()\n    {\n        await Page.GotoAsync($\"https://{host}/cart\");\n        _client.BaseAddress = new Uri(Environment.GetEnvironmentVariable(\"API_URL\")!);\n    }\n}" },
         { "no-http-in-test", ApiPath, "class UsersApi\n{\n    private readonly HttpClient _client;\n}" },
         { "no-id-engine-prefix", PagePath, "class LoginPage\n{\n    private ILocator EmailInput => _page.Locator(\"#email\");\n}" },
         { "brittle-selector", PagePath, "class LoginPage\n{\n    private ILocator UsernameInput => _page.Locator(\"[data-test='username']\");\n\n    private ILocator Field(string name) => _page.Locator(name);\n\n    private ILocator SaveButton => _page.GetByRole(AriaRole.Button);\n}" },
@@ -178,6 +186,7 @@ public class ConventionRuleTests
         { "secrets-remembered", SecretsPath, "public static class Secrets\n{\n    public static string Get(string name)\n    {\n        var value = Environment.GetEnvironmentVariable(name) ?? throw new InvalidOperationException(name);\n        Redaction.Remember(value);\n        return value;\n    }\n}" },
         { "secrets-remembered", UtilPath, "public static class Waits\n{\n}" },
         { "credential-literal", TestPath, "class LoginTests\n{\n    async Task XAsync(string password = \"\")\n    {\n        var token = Secrets.Get(\"APP_TOKEN\");\n        var wrongPassword = \"nope\";\n        await EmailInput.FillAsync(\"a@b.c\");\n        await PasswordInput.FillAsync(token);\n    }\n}" },
+        { "credential-literal", PagePath, "class LoginPage\n{\n    private const string Password = \"APP_PASSWORD\";\n\n    void X()\n    {\n        var password = $\"Pw-{Guid.NewGuid()}\";\n    }\n}" },
         { "credential-literal", PagePath, "class ForgotPasswordPage\n{\n    async Task XAsync()\n    {\n        await passwordResetPage.EmailInput.FillAsync(\"a@b.c\");\n        await ForgotPasswordForm.Email.FillAsync(\"a@b.c\");\n    }\n}" },
         { "test-data-source", TestPath, "public class LoginTests\n{\n    private static readonly LoginTestData Data = TestData.Load<LoginTestData>(\"Login\");\n}" },
         { "test-class-naming", TestPath, "public class LoginTests\n{\n    [Test]\n    public Task LogsInAsync() => Task.CompletedTask;\n}" },

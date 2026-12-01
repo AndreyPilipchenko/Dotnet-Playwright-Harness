@@ -142,6 +142,9 @@ public class ConventionSettingsTests
     [InlineData("""{ "undecided": ["async-naming", "async-naming"] }""", "async-naming")]
     [InlineData("""{ "undecided": ["async-naming"], "rules": { "async-naming": "off" } }""", "async-naming")]
     [InlineData("""{ "undecided": [1] }""", "undecided")]
+    [InlineData("""{ "categories": "smoke" }""", "conventions.categories")]
+    [InlineData("""{ "categories": [1] }""", "conventions.categories")]
+    [InlineData("""{ "categories": [""] }""", "conventions.categories")]
     public void InvalidSettings_ThrowNamingTheEntry(string json, string named)
     {
         var ex = Assert.Throws<ConventionException>(() => Parse(json));

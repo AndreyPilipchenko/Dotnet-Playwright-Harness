@@ -259,14 +259,40 @@ internal static partial class ConventionRules
 
     // shortcut: only URLs written at the call; a URL kept in a constant isn't seen.
     private static IEnumerable<RuleHit> HardCodedAppUrl(SourceFile f, RuleContext _) =>
-        Calls(f, c => UrlCalls.Contains(Name(c)) && IsAbsoluteUrl(LiteralText(c.ArgumentList.Arguments.FirstOrDefault()?.Expression)))
+        Calls(f, c => UrlCalls.Contains(Name(c)) && IsAbsoluteUrl(UrlText(c.ArgumentList.Arguments.FirstOrDefault()?.Expression)))
             .Concat(f.Nodes<AssignmentExpressionSyntax>()
-                .Where(a => a.Left is IdentifierNameSyntax { Identifier.Text: "BaseURL" } or MemberAccessExpressionSyntax { Name.Identifier.Text: "BaseURL" }
-                    && IsAbsoluteUrl(LiteralText(a.Right)))
+                .Where(a => AssignedName(a.Left) is "BaseURL" or "BaseAddress" && IsAbsoluteUrl(UrlText(a.Right)))
                 .Select(Hit));
 
-    private static bool IsAbsoluteUrl(string? text) =>
-        text is not null && (text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+    // A literal, or the literal a new Uri(...) is made from.
+    private static string? UrlText(ExpressionSyntax? expression) => expression switch
+    {
+        BaseObjectCreationExpressionSyntax creation => LiteralText(creation.ArgumentList?.Arguments.FirstOrDefault()?.Expression),
+        _ => LiteralText(expression),
+    };
+
+    // An http(s) address whose host is written out; a host that comes from a hole is configured.
+    private static bool IsAbsoluteUrl(string? text)
+    {
+        var scheme = text is null ? -1
+            : text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? 7
+            : text.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? 8
+            : -1;
+        if (scheme < 0)
+        {
+            return false;
+        }
+
+        var end = text!.IndexOfAny(['/', '?', '#'], scheme);
+        return !text[scheme..(end < 0 ? text.Length : end)].Contains(Hole, StringComparison.Ordinal);
+    }
+
+    private static string? AssignedName(ExpressionSyntax left) => left switch
+    {
+        IdentifierNameSyntax identifier => identifier.Identifier.Text,
+        MemberAccessExpressionSyntax member => member.Name.Identifier.Text,
+        _ => null,
+    };
 
     private static IEnumerable<RuleHit> NoHttpInTest(SourceFile f, RuleContext _) =>
         f.Nodes<IdentifierNameSyntax>().Where(i => HttpTypes.Contains(i.Identifier.Text)).Select(Hit)
@@ -380,11 +406,12 @@ internal static partial class ConventionRules
         {
             ParameterSyntax p => (p.Identifier.Text, p.Default?.Value),
             VariableDeclaratorSyntax v => (v.Identifier.Text, v.Initializer?.Value),
-            PropertyDeclarationSyntax p => (p.Identifier.Text, p.Initializer?.Value),
+            PropertyDeclarationSyntax p => (p.Identifier.Text, p.Initializer?.Value ?? p.ExpressionBody?.Expression),
             ArgumentSyntax { NameColon: { } colon } a => (colon.Name.Identifier.Text, a.Expression),
+            AssignmentExpressionSyntax a when a.IsKind(SyntaxKind.SimpleAssignmentExpression) => (AssignedName(a.Left), a.Right),
             _ => (null, null),
         }).Where(x => x.Name is not null && x.Value is not null
-            && SecretFieldNames.Contains(NormalizeFieldName(x.Name)) && !string.IsNullOrEmpty(LiteralText(x.Value)))
+            && SecretFieldNames.Contains(NormalizeFieldName(x.Name)) && IsWrittenCredential(x.Value))
             .Select(x => x.Value!);
 
         var typed = f.Invocations
@@ -392,7 +419,7 @@ internal static partial class ConventionRules
                 && c.Expression is MemberAccessExpressionSyntax member
                 && Field(member.Expression).Contains("password", StringComparison.OrdinalIgnoreCase))
             .Select(c => c.ArgumentList.Arguments.FirstOrDefault()?.Expression)
-            .Where(v => !string.IsNullOrEmpty(LiteralText(v)))
+            .Where(IsWrittenCredential)
             .Select(v => v!);
 
         // The line with every credential on it masked, so each finding keeps its own baseline fingerprint.
@@ -407,6 +434,11 @@ internal static partial class ConventionRules
             return line.Select(_ => new RuleHit(line.Key, masked));
         });
     }
+
+    // A value written out in full: not empty, not built at run time, and not the name of the
+    // environment variable that holds it (APP_PASSWORD).
+    private static bool IsWrittenCredential(ExpressionSyntax? value) =>
+        LiteralText(value) is { Length: > 0 } text && !text.Contains(Hole, StringComparison.Ordinal) && !EnvironmentName().IsMatch(text);
 
     // What a fill targets: the last member name, or the selector or label of a Locator or GetBy* call,
     // so passwordResetPage.EmailInput is an email field.
@@ -785,12 +817,15 @@ internal static partial class ConventionRules
             || name.StartsWith("GetBy", StringComparison.Ordinal);
     }
 
-    // A string literal's value, or an interpolated string's text with each hole as "x"; null for anything else.
+    // Stands for an interpolation hole: a value only known at run time.
+    private const string Hole = "\u0001";
+
+    // A string literal's value, or an interpolated string's text with each hole as Hole; null for anything else.
     private static string? LiteralText(ExpressionSyntax? expression) => expression switch
     {
         LiteralExpressionSyntax literal when literal.IsKind(SyntaxKind.StringLiteralExpression) => literal.Token.ValueText,
         InterpolatedStringExpressionSyntax interpolated => string.Concat(interpolated.Contents.Select(c =>
-            c is InterpolatedStringTextSyntax text ? text.TextToken.ValueText : "x")),
+            c is InterpolatedStringTextSyntax text ? text.TextToken.ValueText : Hole)),
         _ => null,
     };
 
@@ -833,6 +868,10 @@ internal static partial class ConventionRules
 
     [GeneratedRegex(@"^[A-Z][A-Za-z0-9]*$")]
     private static partial Regex PascalCase();
+
+    // An environment variable name with at least one underscore, such as APP_PASSWORD.
+    [GeneratedRegex(@"^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$")]
+    private static partial Regex EnvironmentName();
 
     [GeneratedRegex(@"^I[A-Z]")]
     private static partial Regex InterfaceName();

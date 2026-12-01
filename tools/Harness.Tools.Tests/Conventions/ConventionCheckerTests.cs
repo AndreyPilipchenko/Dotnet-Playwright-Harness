@@ -365,6 +365,59 @@ public class ConventionCheckerTests
         Assert.Contains($" {group} ", line, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Cli_ListRules_ShowsThisProjectsSeverity()
+    {
+        using var dir = new TempDir();
+        dir.Write(".harness/project.json", """{ "conventions": { "rules": { "timeout-literal": "off", "test-logic": "warn" } } }""");
+
+        var lines = Cli("--list-rules", "--root", dir.Path).Out.Split('\n');
+
+        Assert.Matches(@"^timeout-literal\s+OFF\s", lines.Single(l => l.StartsWith("timeout-literal ", StringComparison.Ordinal)));
+        Assert.Matches(@"^test-logic\s+WARN\s", lines.Single(l => l.StartsWith("test-logic ", StringComparison.Ordinal)));
+        Assert.Matches(@"^no-hard-wait\s+FAIL\s", lines.Single(l => l.StartsWith("no-hard-wait ", StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData("""{ "framework": 5 }""", "\"framework\"")]
+    [InlineData("""{ "conventions": { "categories": "smoke" } }""", "\"conventions.categories\"")]
+    public void Cli_MalformedProjectJson_Exits2_NamingTheEntry(string json, string named)
+    {
+        using var host = new ConventionHost().Write(PagePath, "class LoginPage { }");
+        host.Write(".harness/project.json", json);
+
+        var (code, _, err) = Cli("--root", host.Root.Path);
+
+        Assert.Equal(ExitCodes.NotChecked, code);
+        Assert.Contains(named, err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Cli_ListRules_InvalidProjectJson_Exits2()
+    {
+        using var dir = new TempDir();
+        dir.Write(".harness/project.json", """{ "conventions": { "rules": 5 } }""");
+
+        var (code, _, err) = Cli("--list-rules", "--root", dir.Path);
+
+        Assert.Equal(ExitCodes.NotChecked, code);
+        Assert.Contains("conventions.rules", err, StringComparison.Ordinal);
+    }
+
+    // The settings errors say "See check-conventions --list-rules", so the list must still come out.
+    [Fact]
+    public void Cli_ListRules_UnknownRuleId_StillListsTheRules()
+    {
+        using var dir = new TempDir();
+        dir.Write(".harness/project.json", """{ "conventions": { "rules": { "no-such-rule": "off" } } }""");
+
+        var (code, output, err) = Cli("--list-rules", "--root", dir.Path);
+
+        Assert.Equal(ExitCodes.NotChecked, code);
+        Assert.Contains("no-such-rule", err, StringComparison.Ordinal);
+        Assert.All(ConventionRules.All, r => Assert.Contains(r.Id, output, StringComparison.Ordinal));
+    }
+
     // ── conventions.rules and conventions.names ──────────────────────────
 
     private const string UnsuffixedTest = "public class LoginTests\n{\n    [Test]\n    public async Task LogsIn()\n    {\n        await loginPage.VerifySignedInAsync();\n    }\n\n    private Task Helper() => Task.CompletedTask;\n}";
@@ -499,6 +552,7 @@ public class ConventionCheckerTests
 
         Assert.Equal(0, r.Code);
         Assert.Equal(string.Empty, r.Out);
+        Assert.Equal(string.Empty, r.Err);
     }
 
     [Fact]

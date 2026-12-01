@@ -10,7 +10,6 @@ public class SelectorsTests
     [InlineData("/html/body/div", true)]
     [InlineData("(//button)[2]", true)]
     [InlineData("xpath=//a", true)]
-    [InlineData("..", true)]
     [InlineData(".btn.btn-primary", true)]
     [InlineData("div.card.active > span", true)]
     [InlineData("nav ul li a span", true)]
@@ -31,6 +30,21 @@ public class SelectorsTests
     [InlineData("#list >> text=Add to cart now please", false)]
     [InlineData("css=.btn.btn-primary", true)]
     [InlineData("#list >> xpath=//li", true)]
+    // A selector list is judged per alternative; an escape is one character; ".." is the parent locator.
+    [InlineData(".error,.alert", false)]
+    [InlineData("h1, h2, h3, h4, h5", false)]
+    [InlineData(".error, .btn.btn-primary", true)]
+    [InlineData("a b c d e, f", true)]
+    [InlineData("[name='a\\'b'] div", false)]
+    [InlineData("[name='a\\'b'] a b c d e", true)]
+    [InlineData(".a\\.b", false)]
+    [InlineData("..", false)]
+    [InlineData("../..", false)]
+    [InlineData("../div", true)]
+    [InlineData("xpath=..", false)]
+    [InlineData("XPATH=../..", false)]
+    // A class name that comes from an interpolation hole (marked \u0001) is still a class.
+    [InlineData("div.card.\u0001", true)]
     public void IsBrittle_MatchesTheNeverList(string selector, bool expected) =>
         Assert.Equal(expected, Selectors.IsBrittle(selector));
 }

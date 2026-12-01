@@ -288,7 +288,7 @@ internal static class ConventionChecker
 
     // ── project settings ─────────────────────────────────────────────────
 
-    private static RuleContext LoadContext(string root)
+    internal static RuleContext LoadContext(string root)
     {
         var path = Path.Combine(root, ".harness", "project.json");
         if (!File.Exists(path))
@@ -299,9 +299,14 @@ internal static class ConventionChecker
         try
         {
             var json = JsonNode.Parse(File.ReadAllText(path));
-            var framework = json?["framework"]?.GetValue<string>();
-            var categories = json?["conventions"]?["categories"]?.AsArray().Select(c => c!.GetValue<string>()).ToList();
-            return new RuleContext(root, framework, categories is { Count: > 0 } ? categories : ConventionRules.DefaultCategories, LayerMap.Parse(json?["layout"]), ConventionSettings.Parse(json?["conventions"]));
+            var framework = json?["framework"] switch
+            {
+                null => null,
+                JsonValue value when value.TryGetValue<string>(out var name) => name,
+                _ => throw new ConventionException($"{path}: \"framework\" must be a string such as \"nunit\"."),
+            };
+            var settings = ConventionSettings.Parse(json?["conventions"]);
+            return new RuleContext(root, framework, settings.Categories ?? ConventionRules.DefaultCategories, LayerMap.Parse(json?["layout"]), settings);
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or NullReferenceException)
         {

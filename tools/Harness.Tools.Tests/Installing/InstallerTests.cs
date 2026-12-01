@@ -561,6 +561,19 @@ public class InstallerTests
     }
 
     [Fact]
+    public void Cli_Install_WithProfile_HarnessLinePresent_ReportsOneLine()
+    {
+        using var root = new TempDir();
+        root.Write("CLAUDE.md", $"# Team\n\n{ClaudeMd.ImportLine}\n");
+        root.Write(".harness/project-profile.md", Profile);
+        var io = new Console3();
+
+        Cli.Run(["install", "--root", root.Path, "--framework", "nunit", "--name", "Acme.Shop", "--settings-template", Template], io.In, io.Out, io.Err);
+
+        Assert.Contains("CLAUDE.md: project profile import line added", io.Out.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Cli_Install_WithProfile_UnwritableClaudeMd_NamesBothLines()
     {
         using var root = new TempDir();

@@ -5,7 +5,15 @@ namespace Harness.Tools.Installing;
 internal enum ClaudeMdChange
 {
     Created,
+
+    /// <summary>The harness import line was added.</summary>
     Appended,
+
+    /// <summary>Only the project profile import line was added.</summary>
+    ProfileAppended,
+
+    /// <summary>Both import lines were added.</summary>
+    BothAppended,
     Unchanged,
 
     /// <summary>The file is not UTF-8 (for example UTF-16 from Windows PowerShell 5.1), so it was left alone.</summary>
@@ -17,7 +25,8 @@ internal enum ClaudeMdChange
 
 /// <summary>
 /// Makes sure the project's <c>CLAUDE.md</c> imports the harness instructions. The team's own text is
-/// never rewritten: the import line is appended, in the file's own line endings and BOM state. A file
+/// never rewritten: import lines are added (appended, or the harness line just before an existing
+/// profile line), in the file's own line endings and BOM state. A file
 /// that is not UTF-8, or cannot be written, is left alone and reported, so install still finishes.
 /// </summary>
 internal static class ClaudeMd
@@ -30,7 +39,7 @@ internal static class ClaudeMd
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    /// <summary>Appends each missing import line: the harness line, and the profile line when <paramref name="profile"/> is set.</summary>
+    /// <summary>Adds each missing import line: the harness line, and the profile line when <paramref name="profile"/> is set.</summary>
     public static ClaudeMdChange Ensure(string path, bool profile = false)
     {
         string[] wanted = profile ? [ImportLine, ProfileImportLine] : [ImportLine];
@@ -55,8 +64,15 @@ internal static class ClaudeMd
                 return ClaudeMdChange.Unchanged;
             }
 
-            File.WriteAllText(path, text + Addition(text, missing), new UTF8Encoding(encoderShouldEmitUTF8Identifier: bom));
-            return ClaudeMdChange.Appended;
+            // The profile adjusts the harness instructions, so the harness line goes before a profile line already there.
+            var profileAt = missing.Contains(ImportLine) ? IndexOfLine(text, ProfileImportLine) : -1;
+            var updated = profileAt >= 0
+                ? text.Insert(profileAt, ImportLine + NewlineOf(text))
+                : text + Addition(text, missing);
+            File.WriteAllText(path, updated, new UTF8Encoding(encoderShouldEmitUTF8Identifier: bom));
+            return missing.Count == 2 ? ClaudeMdChange.BothAppended
+                : missing[0] == ImportLine ? ClaudeMdChange.Appended
+                : ClaudeMdChange.ProfileAppended;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -66,7 +82,24 @@ internal static class ClaudeMd
 
     public static bool HasImport(string text) => HasLine(text, ImportLine);
 
-    private static bool HasLine(string text, string wanted) => text.Split('\n').Any(line => line.Trim() == wanted);
+    private static bool HasLine(string text, string wanted) => IndexOfLine(text, wanted) >= 0;
+
+    // Where the first line that reads `wanted` (ignoring surrounding spaces) starts, or -1.
+    private static int IndexOfLine(string text, string wanted)
+    {
+        var start = 0;
+        foreach (var line in text.Split('\n'))
+        {
+            if (line.Trim() == wanted)
+            {
+                return start;
+            }
+
+            start += line.Length + 1;
+        }
+
+        return -1;
+    }
 
     /// <summary>Whether the project's CLAUDE.md imports the harness instructions; false when it can't be read.</summary>
     public static bool Imports(string path)

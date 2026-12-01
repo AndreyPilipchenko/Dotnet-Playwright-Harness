@@ -58,7 +58,26 @@ internal sealed record ConventionSettings(
             Names(root, "verifyPrefix") is { } prefix ? Text(prefix, "verifyPrefix") : Default.VerifyPrefix)
         {
             Undecided = ParseUndecided(root["undecided"], rules),
+            Categories = ParseCategories(root["categories"]),
         };
+    }
+
+    /// <summary>The project's category vocabulary, or null for the harness defaults.</summary>
+    public IReadOnlyList<string>? Categories { get; init; }
+
+    private static string[]? ParseCategories(JsonNode? node)
+    {
+        if (node is null)
+        {
+            return null;
+        }
+
+        if (node is not JsonArray items || !items.All(i => i is JsonValue v && v.TryGetValue<string>(out var s) && s.Length > 0))
+        {
+            throw Invalid("\"conventions.categories\" must be an array of non-empty strings.");
+        }
+
+        return items.Count == 0 ? null : [.. items.Select(i => i!.GetValue<string>())];
     }
 
     private static List<string> ParseUndecided(JsonNode? node, Dictionary<string, Severity?> rules)
