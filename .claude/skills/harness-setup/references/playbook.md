@@ -50,7 +50,7 @@ When the project already has Playwright tests, don't scaffold. Adopt it:
 6. Run `check-conventions --write-baseline`. It records the rest as legacy in `.harness/conventions-baseline.json`, so only new code is held to the conventions, and writes `.harness/migration.md`: the findings by rule, most first, as a backlog for run-impl-loop. Show the user its table.
 7. Commit nothing. Show `git status --short` and suggest a commit message.
 
-Keeping one of the project's own conventions instead of the harness's (its naming, or test methods without `Async`) isn't supported yet: for now every difference goes to the backlog.
+Between steps 4 and 6, ask the user, for each rule that has many findings, whether to keep the project's convention or adopt the harness's. To keep the project's, set it under `conventions` (section 3, "Project conventions") and run `check-conventions` again before the baseline, so those findings never enter it. To adopt the harness's, leave the rule as it is: its findings go to the backlog.
 
 ## 2. Update
 
@@ -132,6 +132,17 @@ The steps are in [signed-in sessions](../../utility-classes/references/signed-in
   "runner": "vstest"
   ```
   Each entry is a project-relative folder, and a `*` segment matches one folder name. `setup` also takes single files: the base test class and run-once hooks, which the scaffolded layout keeps in `Setup/`. A file belongs to the longest entry that holds it. Missing keys keep the defaults (`src/*`, `tests/*`, no `setup`, `resources/testData`). `runner` is `mtp` (the default) or `vstest`, for a project that uses `Microsoft.NET.Test.Sdk` with a test adapter. Then run `Harness.Tools.dll check-conventions` once. It fails when an entry you wrote holds no C# file, or when the `testData` you wrote doesn't exist, so a typo can't leave a folder unchecked. Folder names match without case.
+- **Project conventions:** a project that keeps some of its own conventions records them in `.harness/project.json`:
+  ```json
+  "conventions": {
+    "names": { "testMethodAsync": false, "locatorSuffixes": ["Btn", "Field"], "testClassSuffix": "Tests", "verifyPrefix": "Verify" },
+    "rules": { "no-locator-in-test": "off", "test-without-verify": "warn" }
+  }
+  ```
+  - `testMethodAsync: false` lets test methods leave out `Async`; other methods still need it.
+  - An empty `locatorSuffixes` means locators need no suffix.
+  - `rules` sets a rule to `"off"`, `"warn"` or `"fail"` for the whole project. Locked rules can't be set (`check-conventions --list-rules` marks them `LOCKED`); a deliberate exception on one line still takes `// conventions-ok: <reason>`.
+  - An unknown key, a locked rule or a wrong value fails `check-conventions` (exit 2) and the install step of `.harness/setup.ps1`.
 - **Chaos tests (optional):** never installed by setup. chaos-testing offers the layer when the user asks for chaos or resilience testing, and installs nothing without a yes.
 
 ## 4. Check readiness

@@ -51,7 +51,7 @@ this way instead of repeating themselves.
 2. Add one row per CONFIRMED finding. You write it: the reviewer edits nothing.
 3. **When a class reaches three rows,** add a line under "Rule proposals": a concrete `check-conventions` rule with a passing and a failing example, or "cannot be mechanised because <reason>". A proposal is not permission. Building the rule is a normal reviewed change, and it needs the user's approval because it changes the harness.
 
-Never add to `.harness/conventions-baseline.json` to hide a new finding.
+Never add to `.harness/conventions-baseline.json` to hide a new finding, and never change `conventions` in `.harness/project.json` for that. Project conventions are the user's decision, made when the harness is adopted.
 
 ## Boundaries
 

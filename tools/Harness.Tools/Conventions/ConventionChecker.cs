@@ -39,7 +39,7 @@ internal static class ConventionChecker
         {
             var layer = context.Layers.Of(relative);
             var source = new SourceFile(relative, layer, File.ReadAllText(Path.Combine(root, relative)));
-            foreach (var rule in ConventionRules.All.Where(r => r.AppliesTo(layer)))
+            foreach (var rule in ConventionRules.All.Where(r => r.AppliesTo(layer) && !context.Settings.IsOff(r.Id)))
             {
                 applications++;
                 foreach (var hit in rule.File!(source, context))
@@ -49,17 +49,17 @@ internal static class ConventionChecker
                         continue;
                     }
 
-                    findings.Add(new Finding(rule.Id, hit.Severity ?? rule.Severity, relative, hit.Line, rule.Why, hit.Excerpt ?? source.ExcerptAt(hit.Line)));
+                    findings.Add(new Finding(rule.Id, context.Settings.SeverityOf(rule, hit.Severity ?? rule.Severity), relative, hit.Line, rule.Why, hit.Excerpt ?? source.ExcerptAt(hit.Line)));
                 }
             }
         }
 
         if (fullScan)
         {
-            foreach (var rule in ConventionRules.All.Where(r => r.Repository is not null))
+            foreach (var rule in ConventionRules.All.Where(r => r.Repository is not null && !context.Settings.IsOff(r.Id)))
             {
                 applications++;
-                findings.AddRange(rule.Repository!(rule, context));
+                findings.AddRange(rule.Repository!(rule, context).Select(f => f with { Severity = context.Settings.SeverityOf(rule, f.Severity) }));
             }
         }
 
@@ -251,7 +251,7 @@ internal static class ConventionChecker
         var path = Path.Combine(root, ".harness", "project.json");
         if (!File.Exists(path))
         {
-            return new RuleContext(root, null, ConventionRules.DefaultCategories, LayerMap.Default);
+            return new RuleContext(root, null, ConventionRules.DefaultCategories, LayerMap.Default, ConventionSettings.Default);
         }
 
         try
@@ -259,7 +259,7 @@ internal static class ConventionChecker
             var json = JsonNode.Parse(File.ReadAllText(path));
             var framework = json?["framework"]?.GetValue<string>();
             var categories = json?["conventions"]?["categories"]?.AsArray().Select(c => c!.GetValue<string>()).ToList();
-            return new RuleContext(root, framework, categories is { Count: > 0 } ? categories : ConventionRules.DefaultCategories, LayerMap.Parse(json?["layout"]));
+            return new RuleContext(root, framework, categories is { Count: > 0 } ? categories : ConventionRules.DefaultCategories, LayerMap.Parse(json?["layout"]), ConventionSettings.Parse(json?["conventions"]));
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or NullReferenceException)
         {

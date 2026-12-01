@@ -302,6 +302,10 @@ These differences are settled. Do not reintroduce the TypeScript form.
   - `secret-literal` and `playwright-internal-api` cannot be exempted.
 - A project adopting the harness can record its existing findings once with `check-conventions --write-baseline`. They are then reported as legacy and never hide a new finding.
   - Fix legacy code when you touch it for another reason. Don't mass-rename working code.
+- A project can keep some of its own conventions in `.harness/project.json` under `conventions`. Where it does, follow the project's setting, not the names in §2:
+  - `names`: `testMethodAsync` (`false`: test methods have no `Async` suffix), `locatorSuffixes`, `testClassSuffix` and `verifyPrefix` (the prefix that §2 calls `Verify`).
+  - `rules`: a rule set to `"off"`, `"warn"` or `"fail"` for the whole project.
+  - Locked rules can't be changed there: `check-conventions --list-rules` marks them `LOCKED`. They are the secrets rules, `playwright-internal-api`, `no-skipped-test`, `no-hard-wait`, `async-discipline`, `no-persistent-dialog-handler` and `mixed-test-frameworks`.
 
 ## 11. Review checklist
 

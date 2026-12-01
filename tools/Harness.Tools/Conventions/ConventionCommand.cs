@@ -53,7 +53,7 @@ internal static class ConventionCommand
         {
             foreach (var rule in ConventionRules.All)
             {
-                stdout.WriteLine($"{rule.Id,-32} {rule.Severity.ToString().ToUpperInvariant(),-5} {rule.Why}");
+                stdout.WriteLine($"{rule.Id,-32} {rule.Severity.ToString().ToUpperInvariant(),-5} {(rule.Locked ? "LOCKED" : string.Empty),-6} {rule.Why}");
             }
 
             return ExitCodes.Ok;

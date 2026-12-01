@@ -285,6 +285,151 @@ public class ConventionCheckerTests
     }
 
     [Fact]
+    public void Cli_ListRules_MarksLockedRules()
+    {
+        var lines = Cli("--list-rules").Out.Split('\n');
+
+        Assert.Contains(lines, l => l.StartsWith("no-hard-wait ", StringComparison.Ordinal) && l.Contains("LOCKED", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.StartsWith("async-naming ", StringComparison.Ordinal) && !l.Contains("LOCKED", StringComparison.Ordinal));
+    }
+
+    // ── conventions.rules and conventions.names ──────────────────────────
+
+    private const string UnsuffixedTest = "public class LoginTests\n{\n    [Test]\n    public async Task LogsIn()\n    {\n        await loginPage.VerifySignedInAsync();\n    }\n\n    private Task Helper() => Task.CompletedTask;\n}";
+
+    private static ConventionHost WithConventions(string conventions) =>
+        new ConventionHost().Write(".harness/project.json", $$"""{ "framework": "nunit", "conventions": {{conventions}} }""");
+
+    [Fact]
+    public void RuleOff_DropsAFileRule()
+    {
+        using var host = WithConventions("""{ "rules": { "async-naming": "off" } }""").Write(TestPath, UnsuffixedTest);
+
+        Assert.DoesNotContain(host.FindingsFor(TestPath), f => f.Rule == "async-naming");
+    }
+
+    [Fact]
+    public void RuleOff_DropsARepositoryRule()
+    {
+        using var host = new ConventionHost().Write(TestPath, UnsuffixedTest);
+        Assert.Contains(host.Check().Findings, f => f.Rule == "test-data-pairing");
+
+        host.Write(".harness/project.json", """{ "conventions": { "rules": { "test-data-pairing": "off" } } }""");
+
+        Assert.DoesNotContain(host.Check().Findings, f => f.Rule == "test-data-pairing");
+    }
+
+    [Fact]
+    public void RuleWarn_RegradesFailures_AndTheRunPasses()
+    {
+        using var host = WithConventions("""{ "rules": { "async-naming": "warn", "test-data-pairing": "off" } }""").Write(TestPath, UnsuffixedTest);
+
+        var findings = host.Check().Findings.Where(f => f.Rule == "async-naming").ToList();
+
+        Assert.NotEmpty(findings);
+        Assert.All(findings, f => Assert.Equal(Severity.Warn, f.Severity));
+        Assert.Equal(0, Cli("--root", host.Root.Path).Code);
+        Assert.Equal(1, Cli("--root", host.Root.Path, "--fail-on-warn").Code);
+    }
+
+    [Fact]
+    public void RuleOff_AfterABaseline_JustStopsReportingIt()
+    {
+        using var host = new ConventionHost().Write(TestPath, UnsuffixedTest);
+        ConventionChecker.WriteBaseline(host.Root.Path, host.Check());
+        host.Write(".harness/project.json", """{ "conventions": { "rules": { "async-naming": "off" } } }""");
+
+        var report = host.Check();
+
+        Assert.DoesNotContain(report.Findings, f => f.Rule == "async-naming");
+        Assert.Empty(report.NewFailures);
+    }
+
+    [Fact]
+    public void InvalidConventions_Exit2_NamingTheEntry()
+    {
+        using var host = WithConventions("""{ "rules": { "no-hard-wait": "off" } }""").Write(TestPath, UnsuffixedTest);
+
+        var (code, _, err) = Cli("--root", host.Root.Path);
+
+        Assert.Equal(2, code);
+        Assert.Contains("no-hard-wait", err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TestMethodAsyncFalse_SparesTestMethods_ButNotOtherMethods()
+    {
+        using var host = WithConventions("""{ "names": { "testMethodAsync": false } }""").Write(TestPath, UnsuffixedTest);
+
+        var lines = host.FindingsFor(TestPath).Where(f => f.Rule == "async-naming").Select(f => f.Line).ToList();
+
+        Assert.Equal([9], lines);
+    }
+
+    [Fact]
+    public void TestClassSuffix_IsTheProjects()
+    {
+        const string Spec = "tests/Acme.Tests/Ui/LoginSpec.cs";
+        using var host = WithConventions("""{ "names": { "testClassSuffix": "Spec" } }""")
+            .Write(Spec, "public class LoginSpec\n{\n    [Test]\n    public Task LogsInAsync() => loginPage.VerifySignedInAsync();\n}")
+            .Write(TestPath, "public class LoginTests\n{\n    [Test]\n    public Task LogsInAsync() => loginPage.VerifySignedInAsync();\n}");
+
+        Assert.DoesNotContain(host.FindingsFor(Spec), f => f.Rule == "test-class-naming");
+        Assert.Contains(host.FindingsFor(TestPath), f => f.Rule == "test-class-naming");
+    }
+
+    [Fact]
+    public void TestClassSuffix_AlsoNamesTheDataFile()
+    {
+        const string Spec = "tests/Acme.Tests/Ui/LoginSpec.cs";
+        using var host = WithConventions("""{ "names": { "testClassSuffix": "Spec" } }""")
+            .Write(Spec, "public class LoginSpec\n{\n    private readonly LoginData data = TestData.Load<LoginData>(\"Login\");\n\n    [Test]\n    public Task LogsInAsync() => loginPage.VerifySignedInAsync();\n}")
+            .Write("resources/testData/LoginTestData.json", "{}");
+
+        var findings = host.Check().Findings.Where(f => f.File == Spec).Select(f => f.Rule).ToList();
+
+        Assert.DoesNotContain("test-data-pairing", findings);
+        Assert.DoesNotContain("test-data-source", findings);
+    }
+
+    [Fact]
+    public void VerifyPrefix_IsTheProjects()
+    {
+        using var host = WithConventions("""{ "names": { "verifyPrefix": "Assert" } }""")
+            .Write(TestPath, "public class LoginTests\n{\n    [Test]\n    public Task LogsInAsync() => loginPage.AssertSignedInAsync();\n\n    [Test]\n    public Task ShowsErrorAsync() => loginPage.VerifyErrorAsync();\n}")
+            .Write(PagePath, "class LoginPage\n{\n    public Task AssertSavedAsync() => Expect(SavedMessage).ToBeVisibleAsync();\n\n    public Task VerifySavedAsync() => Expect(SavedMessage).ToBeVisibleAsync();\n}");
+
+        Assert.Equal([7], host.FindingsFor(TestPath).Where(f => f.Rule == "test-without-verify").Select(f => f.Line));
+        Assert.Equal([5], host.FindingsFor(PagePath).Where(f => f.Rule == "action-verify-separation").Select(f => f.Line));
+    }
+
+    [Theory]
+    [InlineData("""["Btn"]""", "EmailBtn", true)]
+    [InlineData("""["Btn"]""", "EmailInput", false)]
+    [InlineData("""[]""", "Email", true)]
+    [InlineData("""[]""", "email", false)]
+    public void LocatorSuffixes_AreTheProjects(string suffixes, string name, bool allowed)
+    {
+        using var host = WithConventions($$"""{ "names": { "locatorSuffixes": {{suffixes}} } }""")
+            .Write(PagePath, $"class LoginPage\n{{\n    private ILocator {name} => _page.GetByLabel(\"Email\");\n}}");
+
+        Assert.Equal(!allowed, host.FindingsFor(PagePath).Any(f => f.Rule == "locator-naming"));
+    }
+
+    [Fact]
+    public void PostEdit_InvalidConventions_AllowsSilently()
+    {
+        using var hooks = new HookTestHost();
+        hooks.Root.Write(".harness/project.json", """{ "conventions": { "rules": { "secret-literal": "off" } } }""");
+        hooks.Root.Write(PagePath, WithWait(string.Empty));
+
+        var r = hooks.AfterEdit(PagePath);
+
+        Assert.Equal(0, r.Code);
+        Assert.Equal(string.Empty, r.Out);
+    }
+
+    [Fact]
     public void Cli_WriteBaseline_ThenRun_ReportsLegacyOnly()
     {
         using var host = new ConventionHost().Write(PagePath, WithWait(string.Empty));

@@ -50,7 +50,7 @@ internal static partial class ConventionRules
 
     private static readonly string[] BusinessNamespaceSegments = ["Pages", "Apis", "Dbs", "Helpers"];
 
-    private static readonly string[] LocatorSuffixes =
+    internal static readonly string[] DefaultLocatorSuffixes =
     [
         "Button", "Input", "Link", "Header", "Heading", "Text", "Image", "Icon", "Checkbox", "Radio", "Dropdown", "List",
         "Table", "Row", "Cell", "Form", "Message", "Tab", "Card", "Modal", "Section",
@@ -77,16 +77,16 @@ internal static partial class ConventionRules
     [
         new("no-skipped-test", Severity.Fail,
             "A skipped test hides a gap. Fix it, delete it, or track the defect with a bug: category instead of skipping.",
-            TestLayers, NoSkippedTest),
+            TestLayers, NoSkippedTest, Locked: true),
         new("no-hard-wait", Severity.Fail,
             "Fixed sleeps make tests slow and flaky. Wait for a condition with Expect or a locator wait; a retry helper in Utils may sleep.",
-            [Layer.Tests, Layer.Setup, .. Business], NoHardWait),
+            [Layer.Tests, Layer.Setup, .. Business], NoHardWait, Locked: true),
         new("no-try-outside-utils", Severity.Fail,
             "try/catch in tests and business classes swallows failures. Put deliberate error handling in a Utils helper.",
             [Layer.Tests, .. Business], NoTry),
         new("playwright-internal-api", Severity.Fail,
             "Playwright's internal namespaces are not a public API and break on upgrade.",
-            AnyLayer, PlaywrightInternal, Exemptable: false, Baselinable: false),
+            AnyLayer, PlaywrightInternal, Exemptable: false, Baselinable: false, Locked: true),
         new("no-assertion-in-test", Severity.Fail,
             "Tests read as steps; checks live in page, API or DB classes as Verify* methods.",
             TestsOnly, NoAssertionInTest),
@@ -110,7 +110,7 @@ internal static partial class ConventionRules
             [Layer.Tests, Layer.Setup, Layer.Pages, Layer.Apis, Layer.Dbs], NoConsoleOutput),
         new("no-persistent-dialog-handler", Severity.Fail,
             "A lambda added to Page.Dialog is never removed and handles every later dialog. Add a named handler, run the action, then remove it with -=.",
-            PagesOnly, NoPersistentDialogHandler),
+            PagesOnly, NoPersistentDialogHandler, Locked: true),
         new("locator-in-method-body", Severity.Warn,
             "Declare each locator once as a private ILocator property (or a method returning ILocator) and use it from actions.",
             PagesOnly, LocatorInMethodBody),
@@ -119,13 +119,13 @@ internal static partial class ConventionRules
             Business, TimeoutLiteral),
         new("secret-literal", Severity.Fail,
             "Secrets come from environment variables or user-secrets, never from source.",
-            AnyLayer, SecretLiteral, Exemptable: false, Baselinable: false),
+            AnyLayer, SecretLiteral, Exemptable: false, Baselinable: false, Locked: true),
         new("secrets-remembered", Severity.Fail,
             "Utils/Secrets hands out credentials, so it calls Redaction.Remember(value) on each one; otherwise traces and browser diagnostics can't mask them. A project made before Redaction existed adds it with scaffold --only Utils/Redaction.cs.",
             UtilsOnly, SecretsRemembered),
         new("secret-in-test-data", Severity.Fail,
             "A test data field named like a secret (password, token, api_key…) holds a value. Read real credentials with Secrets.Get, which masks them; name a made-up value for what it is, such as wrongPassword.",
-            [], File: null, Repository: SecretInTestData, Exemptable: false, Baselinable: false),
+            [], File: null, Repository: SecretInTestData, Exemptable: false, Baselinable: false, Locked: true),
         new("test-data-pairing", Severity.Fail,
             "Each test class has its data in resources/testData/<Feature>TestData.json.",
             TestsOnly, TestDataPairing),
@@ -164,7 +164,7 @@ internal static partial class ConventionRules
             TestsOnly, TestWithoutVerify),
         new("async-discipline", Severity.Fail,
             "Blocking on async code (.Result, .Wait(), GetResult()) or async void deadlocks and loses exceptions.",
-            AnyLayer, AsyncDiscipline),
+            AnyLayer, AsyncDiscipline, Locked: true),
         new("async-naming", Severity.Fail,
             "A method returning Task or ValueTask ends in Async.",
             AnyLayer, AsyncNaming),
@@ -173,7 +173,7 @@ internal static partial class ConventionRules
             [Layer.Pages, Layer.Apis, Layer.Dbs], ActionVerifySeparation),
         new("mixed-test-frameworks", Severity.Fail,
             "A project uses one test framework, the one recorded in .harness/project.json.",
-            TestLayers, MixedTestFrameworks),
+            TestLayers, MixedTestFrameworks, Locked: true),
         new("test-base-class", Severity.Warn,
             "A test in Api/ derives from ApiTest, which starts no browser; a test in Ui/ derives from UiTest, which gives it a page.",
             TestsOnly, TestBaseClass),
@@ -372,7 +372,7 @@ internal static partial class ConventionRules
     private static IEnumerable<RuleHit> TestDataPairing(SourceFile f, RuleContext context)
     {
         var testClass = f.TestClasses.FirstOrDefault();
-        if (testClass is null || System.IO.File.Exists(Path.Combine(context.Root, context.Layers.TestDataFolder, f.Feature + "TestData.json")))
+        if (testClass is null || System.IO.File.Exists(Path.Combine(context.Root, context.Layers.TestDataFolder, f.Feature(context.Settings.TestClassSuffix) + "TestData.json")))
         {
             return [];
         }
@@ -380,8 +380,8 @@ internal static partial class ConventionRules
         return [new RuleHit(LineOf(testClass.Identifier))];
     }
 
-    private static IEnumerable<RuleHit> TestDataSource(SourceFile f, RuleContext _) => Calls(f, c =>
-        (Name(c) == "Load" && ReceiverIs(c, "TestData") && !IsStringLiteral(c.ArgumentList.Arguments.FirstOrDefault()?.Expression, f.Feature))
+    private static IEnumerable<RuleHit> TestDataSource(SourceFile f, RuleContext context) => Calls(f, c =>
+        (Name(c) == "Load" && ReceiverIs(c, "TestData") && !IsStringLiteral(c.ArgumentList.Arguments.FirstOrDefault()?.Expression, f.Feature(context.Settings.TestClassSuffix)))
         || ReceiverIs(c, "File"));
 
     private static IEnumerable<RuleHit> NoTestDataInBusinessLayer(SourceFile f, RuleContext _) =>
@@ -390,11 +390,11 @@ internal static partial class ConventionRules
                 .Where(l => l.IsKind(SyntaxKind.StringLiteralExpression) && l.Token.ValueText.Contains("testData", StringComparison.OrdinalIgnoreCase))
                 .Select(Hit));
 
-    private static IEnumerable<RuleHit> TestClassNaming(SourceFile f, RuleContext _)
+    private static IEnumerable<RuleHit> TestClassNaming(SourceFile f, RuleContext context)
     {
         var fileName = Path.GetFileNameWithoutExtension(f.RelativePath);
         return f.TestClasses
-            .Where(c => !c.Identifier.Text.EndsWith("Tests", StringComparison.Ordinal) || c.Identifier.Text != fileName)
+            .Where(c => !c.Identifier.Text.EndsWith(context.Settings.TestClassSuffix, StringComparison.Ordinal) || c.Identifier.Text != fileName)
             .Select(c => new RuleHit(LineOf(c.Identifier)));
     }
 
@@ -403,9 +403,9 @@ internal static partial class ConventionRules
             .Where(c => !context.Categories.Contains(c.Category, StringComparer.Ordinal) && !LinkCategory().IsMatch(c.Category))
             .Select(c => Hit(c.Attribute));
 
-    private static IEnumerable<RuleHit> LocatorNaming(SourceFile f, RuleContext _) =>
+    private static IEnumerable<RuleHit> LocatorNaming(SourceFile f, RuleContext context) =>
         LocatorMembers(f)
-            .Where(m => !PascalCase().IsMatch(m.Name.Text) || !LocatorSuffixes.Any(s => m.Name.Text.EndsWith(s, StringComparison.Ordinal)))
+            .Where(m => !PascalCase().IsMatch(m.Name.Text) || (context.Settings.LocatorSuffixes.Count > 0 && !context.Settings.LocatorSuffixes.Any(s => m.Name.Text.EndsWith(s, StringComparison.Ordinal))))
             .Select(m => new RuleHit(LineOf(m.Name)));
 
     private static IEnumerable<RuleHit> LocatorVisibility(SourceFile f, RuleContext _) =>
@@ -472,10 +472,10 @@ internal static partial class ConventionRules
                 || n.IsKind(SyntaxKind.CoalesceExpression))
             .Select(Hit);
 
-    private static IEnumerable<RuleHit> TestWithoutVerify(SourceFile f, RuleContext _) =>
+    private static IEnumerable<RuleHit> TestWithoutVerify(SourceFile f, RuleContext context) =>
         f.TestMethods
             .Where(m => !m.DescendantNodes().OfType<InvocationExpressionSyntax>()
-                .Any(c => Name(c).StartsWith("Verify", StringComparison.Ordinal)))
+                .Any(c => Name(c).StartsWith(context.Settings.VerifyPrefix, StringComparison.Ordinal)))
             .Select(m => new RuleHit(LineOf(m.Identifier)));
 
     private static IEnumerable<RuleHit> AsyncDiscipline(SourceFile f, RuleContext _)
@@ -511,18 +511,21 @@ internal static partial class ConventionRules
         }
     }
 
-    private static IEnumerable<RuleHit> AsyncNaming(SourceFile f, RuleContext _) =>
-        f.Nodes<MethodDeclarationSyntax>()
-            .Where(m => !m.Modifiers.Any(SyntaxKind.OverrideKeyword)
+    private static IEnumerable<RuleHit> AsyncNaming(SourceFile f, RuleContext context)
+    {
+        HashSet<MethodDeclarationSyntax> spared = context.Settings.TestMethodAsync ? [] : [.. f.TestMethods];
+        return f.Nodes<MethodDeclarationSyntax>()
+            .Where(m => !m.Modifiers.Any(SyntaxKind.OverrideKeyword) && !spared.Contains(m)
                 && SimpleTypeName(m.ReturnType) is "Task" or "ValueTask"
                 && !m.Identifier.Text.EndsWith("Async", StringComparison.Ordinal))
             .Select(m => new RuleHit(LineOf(m.Identifier)));
+    }
 
-    private static IEnumerable<RuleHit> ActionVerifySeparation(SourceFile f, RuleContext _)
+    private static IEnumerable<RuleHit> ActionVerifySeparation(SourceFile f, RuleContext context)
     {
         foreach (var method in f.Nodes<MethodDeclarationSyntax>())
         {
-            var verifies = method.Identifier.Text.StartsWith("Verify", StringComparison.Ordinal);
+            var verifies = method.Identifier.Text.StartsWith(context.Settings.VerifyPrefix, StringComparison.Ordinal);
             foreach (var call in method.DescendantNodes().OfType<InvocationExpressionSyntax>())
             {
                 if (verifies ? ActionCalls.Contains(Name(call)) : IsExpect(call))

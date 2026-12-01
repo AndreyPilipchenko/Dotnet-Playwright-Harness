@@ -103,6 +103,13 @@ Spiked 2026-11-30 on the adoption pilot, demo-csharp `PlaywrightExamples` (bb242
 - **After `layout`** (the iteration 1 layout; the pilot has no test data folder, so no `testData`): a re-run prints neither hint. Writing `"testData": "PlaywrightExamples/resources/testData"` stops the scan with exit 2, because that folder doesn't exist.
 - **Baseline:** `check-conventions` gives 154 failures and 26 warnings (exit 1), the same as in iteration 1. None comes from a rule that can't be baselined, so `--write-baseline` records all 180 and writes `.harness/migration.md`: 7 rules, from `no-locator-in-test` (83 in 5 files) to `no-navigation-in-test` (3). Then `check-conventions` exits 0 with `0 failures, 0 warnings, 180 legacy`.
 
+### Adoption pilot, iteration 3 (convention settings)
+
+2026-11-30, a fresh copy of the pilot, harness from `harness/adopt-settings`, the same `layout`.
+
+- **`"conventions": { "names": { "testMethodAsync": false } }`:** `async-naming` drops from 26 to 3. The 3 left are setup methods in `TestBase.cs` (lines 81, 168, 341), which are not test methods. The other six rules are unchanged. `--write-baseline` then records 157 findings, and the backlog's `async-naming` row shows 3.
+- **`"rules": { "no-hard-wait": "off" }`:** `check-conventions` exits 2 with "sets "no-hard-wait", a locked rule", and `.harness/setup.ps1` fails at its install step with the same message.
+
 ## Output that `hook post-shell` and `ci-summary` must parse
 
 | | Native MTP | VSTest (legacy projects) |

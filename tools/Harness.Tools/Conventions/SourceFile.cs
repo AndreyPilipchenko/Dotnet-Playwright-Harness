@@ -29,14 +29,11 @@ internal sealed partial class SourceFile
 
     public SyntaxNode Root { get; }
 
-    /// <summary>The file name without extension, minus a trailing <c>Tests</c>: the test feature name.</summary>
-    public string Feature
+    /// <summary>The file name without extension, minus the project's test class suffix (<c>Tests</c> by default): the test feature name.</summary>
+    public string Feature(string testClassSuffix)
     {
-        get
-        {
-            var name = Path.GetFileNameWithoutExtension(RelativePath);
-            return name.EndsWith("Tests", StringComparison.Ordinal) && name.Length > 5 ? name[..^5] : name;
-        }
+        var name = Path.GetFileNameWithoutExtension(RelativePath);
+        return name.EndsWith(testClassSuffix, StringComparison.Ordinal) && name.Length > testClassSuffix.Length ? name[..^testClassSuffix.Length] : name;
     }
 
     public IEnumerable<T> Nodes<T>()
