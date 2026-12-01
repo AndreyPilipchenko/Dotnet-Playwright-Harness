@@ -32,6 +32,8 @@ it appends the line and leaves the rest of the text alone. The output says which
 can't be written, is left unchanged and reported. Ask the user to save it as UTF-8 or add the line by
 hand. Put the
 team's own rules in `CLAUDE.md`, never in the imported file, because updates replace that file.
+When `.harness/project-profile.md` exists (section 3, "Project profile"), install checks it first and
+adds a second line, `@.harness/project-profile.md`.
 
 **After cloning a project** where the harness is already committed, run `.harness/setup.ps1`. It only
 builds the tool and re-merges the hooks. Until it runs, the hooks fail open and guard nothing.
@@ -51,6 +53,8 @@ When the project already has Playwright tests, don't scaffold. Adopt it:
 7. Commit nothing. Show `git status --short` and suggest a commit message.
 
 Between steps 4 and 6, ask the user, for each rule that has many findings, whether to keep the project's convention or adopt the harness's. To keep the project's, set it under `conventions` (section 3, "Project conventions") and run `check-conventions` again before the baseline, so those findings never enter it. To adopt the harness's, leave the rule as it is: its findings go to the backlog.
+
+Conventions that no rule checks (how pages are named or built, where helpers go) go in the project profile instead (section 3, "Project profile"). Ask about the ones that differ from design-conventions §2 and §3; write a `keep` entry for each the user keeps and a `fix` entry for each the user wants changed, then re-run `.harness/setup.ps1`. Leave out the ones that already match.
 
 ## 2. Update
 
@@ -143,6 +147,21 @@ The steps are in [signed-in sessions](../../utility-classes/references/signed-in
   - An empty `locatorSuffixes` means locators need no suffix.
   - `rules` sets a rule to `"off"`, `"warn"` or `"fail"` for the whole project. Locked rules can't be set (`check-conventions --list-rules` marks them `LOCKED`); a deliberate exception on one line still takes `// conventions-ok: <reason>`.
   - An unknown key, a locked rule or a wrong value fails `check-conventions` (exit 2) and the install step of `.harness/setup.ps1`.
+- **Project profile:** conventions the project keeps that no rule checks go in `.harness/project-profile.md`. The project owns it; setup and update never touch it. Only create it when there is an entry to write:
+  ```markdown
+  # Project profile
+
+  ### Page classes have no Page suffix
+  - Section: 2
+  - Decision: keep
+  - Example: `Login` in `PlaywrightExamples/Pages/Login.cs`
+
+  One or two sentences on the convention.
+  ```
+  - `Section` is `2` (Naming) or `3` (Class anatomy) of design-conventions; nothing else can be overridden.
+  - `Decision` is `keep` (follow the project's way) or `fix` (follow the harness; the old code that differs is legacy, so new code doesn't copy it).
+  - `Example` is one real instance from the project.
+  - Re-run `.harness/setup.ps1`. Its install step refuses a missing line, another section or decision, a file with no entries, or any mention of a locked rule id, and writes nothing; otherwise it adds `@.harness/project-profile.md` to `CLAUDE.md`.
 - **Chaos tests (optional):** never installed by setup. chaos-testing offers the layer when the user asks for chaos or resilience testing, and installs nothing without a yes.
 
 ## 4. Check readiness
@@ -172,5 +191,5 @@ There is no uninstall command, because the install is ordinary files in git.
 
 1. If the install or update is committed: `git revert <that commit>`. The user decides and runs it.
 2. If it isn't committed: show `git status --short`. Undoing it discards work, so confirm with the user which files to restore.
-3. If `CLAUDE.md` still has the line `@.harness/templates/CLAUDE.harness.md`, delete that line. If the file is then empty, delete the file.
+3. If `CLAUDE.md` still has the line `@.harness/templates/CLAUDE.harness.md` or `@.harness/project-profile.md`, delete those lines. If the file is then empty, delete the file.
 4. Restart Claude Code.

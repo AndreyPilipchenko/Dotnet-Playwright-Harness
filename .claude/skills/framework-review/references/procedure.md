@@ -48,6 +48,9 @@ Take design-conventions §11, box by box, for the layers in the diff. When in do
 skill's checklist and judge by that, not by memory. Record each box as PASS, FAIL or N/A, with
 `file:line` for each FAIL.
 
+If `.harness/project-profile.md` exists, judge §2 and §3 boxes by its entries: new code follows a
+`keep` entry, not design-conventions, and doesn't copy the old pattern a `fix` entry describes.
+
 Then check these, which a linter can't:
 
 - **Reuse:** for each new public action or `Verify*` method, search `Pages`, `Apis`, `Dbs` and `Helpers` for one with the same intent, under any name. A duplicate is blocking (class `duplicate-action-method`).

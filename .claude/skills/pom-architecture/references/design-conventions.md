@@ -3,7 +3,8 @@
 The shared law for a Playwright + C# test framework built with this harness. Every
 specialist skill builds on this file and must not contradict it. When a playbook and this
 file disagree, this file wins. When this file and the project's code disagree on a style
-detail, follow the file you are editing and raise the mismatch.
+detail, follow the file you are editing and raise the mismatch. A project profile
+(`.harness/project-profile.md`, §10) overrides §2 and §3, never the rest.
 
 Rules marked with a rule id, such as `[no-hard-wait]`, are enforced by
 `Harness.Tools check-conventions`. The others are checked in review.
@@ -305,7 +306,11 @@ These differences are settled. Do not reintroduce the TypeScript form.
 - A project can keep some of its own conventions in `.harness/project.json` under `conventions`. Where it does, follow the project's setting, not the names in §2:
   - `names`: `testMethodAsync` (`false`: test methods have no `Async` suffix), `locatorSuffixes`, `testClassSuffix` and `verifyPrefix` (the prefix that §2 calls `Verify`).
   - `rules`: a rule set to `"off"`, `"warn"` or `"fail"` for the whole project.
-  - Locked rules can't be changed there: `check-conventions --list-rules` marks them `LOCKED`. They are the secrets rules, `playwright-internal-api`, `no-skipped-test`, `no-hard-wait`, `async-discipline`, `no-persistent-dialog-handler` and `mixed-test-frameworks`.
+  - Locked rules can't be changed there: `check-conventions --list-rules` marks them `LOCKED`. They are `secret-literal`, `secret-in-test-data`, `playwright-internal-api`, `no-skipped-test`, `no-hard-wait`, `async-discipline`, `no-persistent-dialog-handler` and `mixed-test-frameworks`.
+- A project can also keep conventions that no rule checks in `.harness/project-profile.md`, which its `CLAUDE.md` imports. Each entry overrides §2 or §3 only:
+  - `Decision: keep`: follow the project's way, not this file.
+  - `Decision: fix`: follow this file; the existing code that differs is legacy, so don't copy it.
+  - The profile never overrides §4 or a locked rule; install refuses one that names a locked rule.
 
 ## 11. Review checklist
 

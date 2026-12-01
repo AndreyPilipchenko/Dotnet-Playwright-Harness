@@ -158,13 +158,14 @@ internal static class Cli
 
             stdout.WriteLine($"Project settings: {result.ProjectJson}");
             stdout.WriteLine($"Hooks: {result.HarnessHandlers} harness hooks merged into {result.Settings} ({result.UserHandlers} of your own kept).");
+            var lines = result.Profile ? $"the lines {ClaudeMd.ImportLine} and {ClaudeMd.ProfileImportLine}" : $"the line {ClaudeMd.ImportLine}";
             stdout.WriteLine(result.ClaudeMd switch
             {
                 ClaudeMdChange.Created => "CLAUDE.md: created",
-                ClaudeMdChange.Appended => "CLAUDE.md: harness import line added",
-                ClaudeMdChange.Unchanged => "CLAUDE.md: already imports the harness",
-                ClaudeMdChange.NotUtf8 => $"CLAUDE.md: not UTF-8, left unchanged. Save it as UTF-8 and re-run setup, or add the line {ClaudeMd.ImportLine} by hand.",
-                _ => $"CLAUDE.md: could not be written, left unchanged. Add the line {ClaudeMd.ImportLine} by hand.",
+                ClaudeMdChange.Appended => result.Profile ? "CLAUDE.md: import lines added" : "CLAUDE.md: harness import line added",
+                ClaudeMdChange.Unchanged => result.Profile ? "CLAUDE.md: already imports the harness and the project profile" : "CLAUDE.md: already imports the harness",
+                ClaudeMdChange.NotUtf8 => $"CLAUDE.md: not UTF-8, left unchanged. Save it as UTF-8 and re-run setup, or add {lines} by hand.",
+                _ => $"CLAUDE.md: could not be written, left unchanged. Add {lines} by hand.",
             });
             return ExitCodes.Ok;
         }

@@ -13,6 +13,13 @@ If `.harness/tools/bin/Harness.Tools.dll` is missing, for example in a fresh clo
 Start every framework task with the pom-architecture skill. Its Routing table names the skill to use
 before any file changes: test cases, automation, failing tests, reviews, reports and setup.
 
+## Project profile
+
+When `CLAUDE.md` also imports `.harness/project-profile.md`, the project keeps some conventions of its
+own. Each entry there overrides design-conventions section 2 (Naming) or 3 (Class anatomy): follow a
+`keep` entry over the harness, and don't copy the old code that a `fix` entry describes. A profile never
+overrides the iron laws or a locked rule.
+
 ## Git
 
 - Work on a named branch: `automation/`, `harness/`, `feature/` or `fix/`.
