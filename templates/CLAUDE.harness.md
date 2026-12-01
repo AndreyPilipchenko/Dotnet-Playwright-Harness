@@ -13,6 +13,13 @@ If `.harness/tools/bin/Harness.Tools.dll` is missing, for example in a fresh clo
 Start every framework task with the pom-architecture skill. Its Routing table names the skill to use
 before any file changes: test cases, automation, failing tests, reviews, reports and setup.
 
+## Agents
+
+The user asks for the harness's agents. When a harness skill says to dispatch an agent (the Agent
+tool with the `subagent_type` it names), do so: authoring, review, running and verifying by separate
+agents is part of every request a skill covers. Don't do an agent's stage yourself to save a spawn,
+and never review work you wrote.
+
 ## Project profile
 
 When `CLAUDE.md` also imports `.harness/project-profile.md`, the project keeps some conventions of its

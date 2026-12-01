@@ -36,6 +36,14 @@ public class ClaudeMdTemplateTests
     }
 
     [Fact]
+    public void Template_AsksForTheAgentsThatSkillsName()
+    {
+        // A pilot session skipped test-author and the review, "because you didn't ask for subagents".
+        Assert.Contains("## Agents", Text, StringComparison.Ordinal);
+        Assert.Contains("subagent_type", Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Template_HasNoPlaceholders()
     {
         var text = Text;
