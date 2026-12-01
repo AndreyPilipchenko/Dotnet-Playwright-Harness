@@ -26,6 +26,7 @@ public class ConventionRuleTests
         { "no-hard-wait", ApiPath, "class UsersApi\n{\n    async Task XAsync()\n    {\n        await Task.Delay(100); // <-\n    }\n}" },
 
         { "no-try-outside-utils", PagePath, "class LoginPage\n{\n    void X()\n    {\n        try // <-\n        {\n        }\n        catch\n        {\n        }\n    }\n}" },
+        { "no-try-outside-utils", SetupPath, "abstract class TestBase\n{\n    void X()\n    {\n        try // <-\n        {\n        }\n        catch (Exception e)\n        {\n        }\n    }\n}" },
 
         { "playwright-internal-api", PagePath, "using Microsoft.Playwright.Core; // <-\nclass LoginPage { }" },
 
@@ -40,12 +41,24 @@ public class ConventionRuleTests
 
         { "no-navigation-in-test", TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        await Page.GotoAsync(\"/login\"); // <-\n    }\n}" },
 
+        // hard-coded-app-url: an absolute address at a navigation, URL check or request call, or as BaseURL
+        { "hard-coded-app-url", TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        await Page.GotoAsync(\"https://www.saucedemo.com/\"); // <-\n    }\n}" },
+        { "hard-coded-app-url", TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        await Expect(Page).ToHaveURLAsync(\"https://www.saucedemo.com/inventory.html\"); // <-\n    }\n}" },
+        { "hard-coded-app-url", TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        await Page.WaitForURLAsync($\"http://localhost:5000/orders/{id}\"); // <-\n    }\n}" },
+        { "hard-coded-app-url", PagePath, "class LoginPage\n{\n    public Task NavigateAsync() => _page.GotoAsync(\"https://shop.example/login\"); // <-\n}" },
+        { "hard-coded-app-url", ApiPath, "class UsersApi\n{\n    async Task XAsync()\n    {\n        var response = await _request.GetAsync(\"https://api.shop.example/users\"); // <-\n    }\n}" },
+        { "hard-coded-app-url", SetupPath, "abstract class UiTest\n{\n    static BrowserNewContextOptions Options() => new()\n    {\n        BaseURL = \"https://staging.shop.example\", // <-\n    };\n}" },
+
         { "page-goto-owner", PagePath, "class LoginPage\n{\n    public async Task OpenSettingsAsync()\n    {\n        await _page.GotoAsync(\"/settings\"); // <-\n    }\n}" },
 
         { "no-http-in-test", TestPath, "class LoginTests\n{\n    void X()\n    {\n        using var client = new HttpClient(); // <-\n    }\n}" },
         { "no-http-in-test", TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        var api = await Playwright.APIRequest.NewContextAsync(); // <-\n    }\n}" },
 
         { "no-id-engine-prefix", PagePath, "class LoginPage\n{\n    private ILocator EmailInput => _page.Locator(\"id=email\"); // <-\n}" },
+
+        { "brittle-selector", PagePath, "class LoginPage\n{\n    private ILocator SaveButton => _page.Locator(\"//form/div[3]/button\"); // <-\n}" },
+        { "brittle-selector", PagePath, "class LoginPage\n{\n    private ILocator SaveButton => _page.Locator(\".btn.btn-primary.col-md-3\"); // <-\n}" },
+        { "brittle-selector", TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        await Page.Locator(\"#main div ul li a span\").ClickAsync(); // <-\n    }\n}" },
 
         { "no-console-output", TestPath, "class LoginTests\n{\n    void X()\n    {\n        Console.WriteLine(\"x\"); // <-\n    }\n}" },
         { "no-console-output", PagePath, "class LoginPage\n{\n    void X()\n    {\n        Debug.WriteLine(\"x\"); // <-\n    }\n}" },
@@ -57,6 +70,14 @@ public class ConventionRuleTests
         { "timeout-literal", PagePath, "class LoginPage\n{\n    public Task VerifySavedAsync() =>\n        Expect(SavedMessage).ToBeVisibleAsync(new() { Timeout = 60000 }); // <-\n}" },
 
         { "secret-literal", PagePath, "class LoginPage\n{\n    private const string Password = \"" + StrongValue + "\"; // <-\n}" },
+
+        // credential-literal: a literal given to a secret-named parameter, variable, property or argument, or typed into a password field
+        { "credential-literal", SetupPath, "abstract class TestBase\n{\n    protected Task LoginAsync(string username = \"standard_user\", string password = \"secret_sauce\") => Task.CompletedTask; // <-\n}" },
+        { "credential-literal", TestPath, "class LoginTests\n{\n    void X()\n    {\n        var password = \"secret_sauce\"; // <-\n    }\n}" },
+        { "credential-literal", TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        await loginPage.LoginAsync(\"standard_user\", password: \"secret_sauce\"); // <-\n    }\n}" },
+        { "credential-literal", TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        await Page.Locator(\"[data-test='password']\").FillAsync(\"secret_sauce\"); // <-\n    }\n}" },
+        { "credential-literal", PagePath, "class LoginPage\n{\n    async Task XAsync()\n    {\n        await PasswordInput.FillAsync(\"secret_sauce\"); // <-\n    }\n}" },
+        { "credential-literal", PagePath, "class LoginPage\n{\n    private string Token { get; } = \"abc-123\"; // <-\n}" },
 
         { "test-data-pairing", TestPath, "public class LoginTests // <-\n{\n    [Test]\n    public Task LogsInAsync() => Task.CompletedTask;\n}" },
 
@@ -135,14 +156,20 @@ public class ConventionRuleTests
         { "no-skipped-test", TestPath, "public class LoginTests\n{\n    [Fact]\n    public Task LogsInAsync() => Task.CompletedTask;\n}" },
         { "no-hard-wait", UtilPath, "static class Retry\n{\n    static async Task XAsync()\n    {\n        await Task.Delay(100);\n    }\n}" },
         { "no-try-outside-utils", UtilPath, "static class Retry\n{\n    static void X()\n    {\n        try\n        {\n        }\n        catch (IOException)\n        {\n        }\n    }\n}" },
+        { "no-try-outside-utils", SetupPath, "abstract class UiTest\n{\n    void X()\n    {\n        try\n        {\n        }\n        finally\n        {\n        }\n    }\n}" },
         { "playwright-internal-api", PagePath, "using Microsoft.Playwright;\nclass LoginPage { }" },
         { "no-assertion-in-test", TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        await loginPage.VerifyErrorAsync(Data.Error);\n    }\n}" },
         { "no-assertion-in-test", PagePath, "class LoginPage\n{\n    public Task VerifyErrorAsync(string e) => Expect(ErrorMessage).ToHaveTextAsync(e);\n}" },
         { "no-locator-in-test", TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        var loginPage = new LoginPage(Page);\n        await loginPage.NavigateAsync();\n    }\n}" },
         { "no-locator-in-test", SetupPath, "abstract class UiTest\n{\n    async Task XAsync()\n    {\n        await Page.Locator(\"body\").WaitForAsync();\n    }\n}" },
         { "page-goto-owner", PagePath, "class LoginPage\n{\n    private const string Url = \"/login\";\n\n    public Task NavigateAsync() => _page.GotoAsync(Url);\n}" },
+        { "hard-coded-app-url", PagePath, "class LoginPage\n{\n    private const string Url = \"/login\";\n\n    public Task NavigateAsync() => _page.GotoAsync(Url);\n}" },
+        { "hard-coded-app-url", TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        await Page.WaitForURLAsync(\"**/inventory.html\");\n        await Page.GotoAsync($\"{BaseUrl}/cart\");\n        await Page.GotoAsync(BaseUrl + \"/cart\");\n    }\n}" },
+        { "hard-coded-app-url", SetupPath, "abstract class UiTest\n{\n    static BrowserNewContextOptions Options() => new()\n    {\n        BaseURL = Environment.GetEnvironmentVariable(\"BASE_URL\"),\n    };\n}" },
+        { "hard-coded-app-url", SetupPath, "abstract class TestBase\n{\n    private static readonly string SauceUrl = \"https://ondemand.saucelabs.com\";\n}" },
         { "no-http-in-test", ApiPath, "class UsersApi\n{\n    private readonly HttpClient _client;\n}" },
         { "no-id-engine-prefix", PagePath, "class LoginPage\n{\n    private ILocator EmailInput => _page.Locator(\"#email\");\n}" },
+        { "brittle-selector", PagePath, "class LoginPage\n{\n    private ILocator UsernameInput => _page.Locator(\"[data-test='username']\");\n\n    private ILocator Field(string name) => _page.Locator(name);\n\n    private ILocator SaveButton => _page.GetByRole(AriaRole.Button);\n}" },
         { "no-console-output", UtilPath, "static class Log\n{\n    static void X() => Console.WriteLine(\"x\");\n}" },
         { "no-persistent-dialog-handler", PagePath, "class LoginPage\n{\n    void X()\n    {\n        _page.Dialog += Accept;\n    }\n}" },
         { "locator-in-method-body", PagePath, "class LoginPage\n{\n    private ILocator SaveButton => _page.GetByRole(AriaRole.Button);\n\n    private ILocator ProductRow(string name) => _page.GetByRole(AriaRole.Row, new() { Name = name });\n\n    public Task SaveAsync() => SaveButton.ClickAsync();\n}" },
@@ -150,6 +177,8 @@ public class ConventionRuleTests
         { "secret-literal", PagePath, "class LoginPage\n{\n    private static readonly string Password = Environment.GetEnvironmentVariable(\"APP_PASSWORD\") ?? string.Empty;\n}" },
         { "secrets-remembered", SecretsPath, "public static class Secrets\n{\n    public static string Get(string name)\n    {\n        var value = Environment.GetEnvironmentVariable(name) ?? throw new InvalidOperationException(name);\n        Redaction.Remember(value);\n        return value;\n    }\n}" },
         { "secrets-remembered", UtilPath, "public static class Waits\n{\n}" },
+        { "credential-literal", TestPath, "class LoginTests\n{\n    async Task XAsync(string password = \"\")\n    {\n        var token = Secrets.Get(\"APP_TOKEN\");\n        var wrongPassword = \"nope\";\n        await EmailInput.FillAsync(\"a@b.c\");\n        await PasswordInput.FillAsync(token);\n    }\n}" },
+        { "credential-literal", PagePath, "class ForgotPasswordPage\n{\n    async Task XAsync()\n    {\n        await passwordResetPage.EmailInput.FillAsync(\"a@b.c\");\n        await ForgotPasswordForm.Email.FillAsync(\"a@b.c\");\n    }\n}" },
         { "test-data-source", TestPath, "public class LoginTests\n{\n    private static readonly LoginTestData Data = TestData.Load<LoginTestData>(\"Login\");\n}" },
         { "test-class-naming", TestPath, "public class LoginTests\n{\n    [Test]\n    public Task LogsInAsync() => Task.CompletedTask;\n}" },
         { "category-vocabulary", TestPath, "public class LoginTests\n{\n    [Test, Category(\"smoke\")]\n    public Task AAsync() => Task.CompletedTask;\n\n    [Test, Category(\"regression\"), Category(\"bug:BUG-12\")]\n    public Task BAsync() => Task.CompletedTask;\n}" },
@@ -453,6 +482,41 @@ public class ConventionRuleTests
 
         var finding = Assert.Single(host.FindingsFor(PagePath), f => f.Rule == "secret-literal");
         Assert.DoesNotContain(StrongValue, finding.Excerpt, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CredentialLiteral_RedactsTheExcerpt()
+    {
+        using var host = new ConventionHost().Write(TestPath, "class LoginTests\n{\n    void X()\n    {\n        var password = \"secret_sauce\";\n    }\n}");
+
+        var finding = Assert.Single(host.FindingsFor(TestPath), f => f.Rule == "credential-literal");
+        Assert.DoesNotContain("secret_sauce", finding.Excerpt, StringComparison.Ordinal);
+        Assert.Contains("password", finding.Excerpt, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CredentialLiteral_TwoOnOneLine_EchoNeitherValue()
+    {
+        using var host = new ConventionHost().Write(TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        await api.LoginAsync(password: \"secret_sauce\", token: \"abc-123\");\n    }\n}");
+
+        var findings = host.FindingsFor(TestPath).Where(f => f.Rule == "credential-literal").ToList();
+        Assert.NotEmpty(findings);
+        Assert.All(findings, f =>
+        {
+            Assert.DoesNotContain("secret_sauce", f.Excerpt, StringComparison.Ordinal);
+            Assert.DoesNotContain("abc-123", f.Excerpt, StringComparison.Ordinal);
+        });
+    }
+
+    // Review finding: identical excerpts gave identical fingerprints, so a new credential could match a legacy one.
+    [Fact]
+    public void CredentialLiteral_FindingsOnDifferentLines_HaveDifferentFingerprints()
+    {
+        using var host = new ConventionHost().Write(TestPath, "class LoginTests\n{\n    void X()\n    {\n        var password = \"secret_sauce\";\n        var token = \"abc-123\";\n    }\n}");
+
+        var findings = host.FindingsFor(TestPath).Where(f => f.Rule == "credential-literal").ToList();
+        Assert.Equal(2, findings.Count);
+        Assert.NotEqual(findings[0].Fingerprint, findings[1].Fingerprint);
     }
 
     [Fact]

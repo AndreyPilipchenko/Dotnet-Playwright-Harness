@@ -31,7 +31,7 @@ public class ConventionSettingsTests
             ],
             [ConventionGroup.AntiPattern] =
             [
-                "no-assertion-in-extension", "no-console-output", "no-id-engine-prefix", "no-try-outside-utils", "secrets-remembered",
+                "brittle-selector", "credential-literal", "hard-coded-app-url", "no-assertion-in-extension", "no-console-output", "no-id-engine-prefix", "no-try-outside-utils", "secrets-remembered",
                 "test-logic", "test-without-verify", "timeout-literal",
             ],
             [ConventionGroup.Architecture] =

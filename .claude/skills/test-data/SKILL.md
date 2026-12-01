@@ -72,7 +72,7 @@ credentials are environment values: `<ROLE>_EMAIL` and `<ROLE>_PASSWORD`.
 await checkout.SignInAndOpenOrdersAsync(Data.User.Email, Secrets.Get("SHOP_PASSWORD"));
 ```
 
-- **Never** put a real credential, token or key in JSON or source. `[secret-literal]` The account named in JSON must be a disposable test account.
+- **Never** put a real credential, token or key in JSON or source. `[secret-literal]` `[credential-literal]` The account named in JSON must be a disposable test account.
 - A JSON field named like a secret (`password`, `token`, `apiKey`, `accessToken`…) must not hold a value. Give a made-up value for a negative test an honest name: `wrongPassword`, `expiredToken`. `[secret-in-test-data]`
   - This includes values inside an array or object under that field.
   - Data rows for password-rule cases name the field for what it holds: `candidatePassword`, `tooShortPassword`.

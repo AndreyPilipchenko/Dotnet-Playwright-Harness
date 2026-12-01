@@ -42,7 +42,7 @@ Work down the list and stop at the first one the element supports:
 
 - A jump down the list needs a reason a reviewer would accept: the element has no role or label, and no test id was added yet. If the markup can't support a good locator, ask the team for a `data-testid` rather than writing a fragile selector.
 - Ids use the CSS `#` form, never the `id=` engine prefix. `[no-id-engine-prefix]`
-- **Never:** XPath copied from devtools, absolute paths (`/html/body/…`), styling class chains (`.btn.btn-primary.col-md-3`), or chains of more than four steps.
+- **Never:** XPath copied from devtools, absolute paths (`/html/body/…`), styling class chains (`.btn.btn-primary.col-md-3`), or chains of more than four steps. `[brittle-selector]`
 
 ## 3. Scope, then filter; don't index
 
