@@ -32,6 +32,12 @@ internal static partial class ConventionRules
     private static readonly string[] AssertTypes = ["Assert", "ClassicAssert", "StringAssert", "CollectionAssert"];
     private static readonly string[] HttpTypes = ["HttpClient", "HttpRequestMessage", "APIRequest", "IAPIRequestContext"];
     private static readonly string[] OutputTypes = ["Console", "Debug", "Trace"];
+    private static readonly string[] UrlCalls =
+        ["GotoAsync", "WaitForURLAsync", "ToHaveURLAsync", "GetAsync", "PostAsync", "PutAsync", "PatchAsync", "DeleteAsync", "HeadAsync", "FetchAsync"];
+
+    private static readonly string[] SelectorCalls =
+        ["Locator", "FrameLocator", "QuerySelectorAsync", "QuerySelectorAllAsync", "WaitForSelectorAsync"];
+
     private static readonly string[] InternalNamespaces = ["Microsoft.Playwright.Core", "Microsoft.Playwright.Transport", "Microsoft.Playwright.Helpers"];
 
     private static readonly string[] TestNamespaces =
@@ -82,8 +88,8 @@ internal static partial class ConventionRules
             "Fixed sleeps make tests slow and flaky. Wait for a condition with Expect or a locator wait; a retry helper in Utils may sleep.",
             [Layer.Tests, Layer.Setup, .. Business], NoHardWait),
         new("no-try-outside-utils", Severity.Fail, ConventionGroup.AntiPattern,
-            "try/catch in tests and business classes swallows failures. Put deliberate error handling in a Utils helper.",
-            [Layer.Tests, .. Business], NoTry),
+            "try/catch in tests, test setup and business classes swallows failures. Put deliberate error handling in a Utils helper.",
+            [Layer.Tests, Layer.Setup, .. Business], NoTry),
         new("playwright-internal-api", Severity.Fail, ConventionGroup.Hard,
             "Playwright's internal namespaces are not a public API and break on upgrade.",
             AnyLayer, PlaywrightInternal, Exemptable: false, Baselinable: false),
@@ -96,6 +102,9 @@ internal static partial class ConventionRules
         new("no-navigation-in-test", Severity.Warn, ConventionGroup.Architecture,
             "Navigation belongs to the page class: call its NavigateAsync.",
             TestsOnly, (f, _) => Calls(f, c => Name(c) == "GotoAsync")),
+        new("hard-coded-app-url", Severity.Warn, ConventionGroup.AntiPattern,
+            "The application's address comes from BASE_URL (API_URL for its API). Navigate with a relative path and check a URL with a Regex on its path, so the same tests run against every environment.",
+            AnyLayer, HardCodedAppUrl),
         new("page-goto-owner", Severity.Warn, ConventionGroup.Architecture,
             "A page navigates to itself only in NavigateAsync; going elsewhere belongs to the page that is opened.",
             PagesOnly, PageGotoOwner),
@@ -105,6 +114,9 @@ internal static partial class ConventionRules
         new("no-id-engine-prefix", Severity.Fail, ConventionGroup.AntiPattern,
             "Use GetByRole, GetByLabel or GetByTestId, or a #id CSS selector, instead of the id= engine prefix.",
             PagesOnly, NoIdEnginePrefix),
+        new("brittle-selector", Severity.Warn, ConventionGroup.AntiPattern,
+            "XPath, chains of styling classes and selectors of more than four steps break on any markup change. Use GetByRole, GetByLabel or GetByTestId, or a short CSS selector on a stable id or attribute.",
+            AnyLayer, BrittleSelector),
         new("no-console-output", Severity.Fail, ConventionGroup.AntiPattern,
             "Console output is lost in parallel runs. Use the test framework's output or a logger in Utils.",
             [Layer.Tests, Layer.Setup, Layer.Pages, Layer.Apis, Layer.Dbs], NoConsoleOutput),
@@ -123,6 +135,9 @@ internal static partial class ConventionRules
         new("secrets-remembered", Severity.Fail, ConventionGroup.AntiPattern,
             "Utils/Secrets hands out credentials, so it calls Redaction.Remember(value) on each one; otherwise traces and browser diagnostics can't mask them. A project made before Redaction existed adds it with scaffold --only Utils/Redaction.cs.",
             UtilsOnly, SecretsRemembered),
+        new("credential-literal", Severity.Warn, ConventionGroup.AntiPattern,
+            "A credential is written into code. Read it with Secrets.Get, which masks it in traces and diagnostics; give a made-up value a name that says so, such as wrongPassword.",
+            AnyLayer, CredentialLiteral),
         new("secret-in-test-data", Severity.Fail, ConventionGroup.Hard,
             "A test data field named like a secret (password, token, api_key…) holds a value. Read real credentials with Secrets.Get, which masks them; name a made-up value for what it is, such as wrongPassword.",
             [], File: null, Repository: SecretInTestData, Exemptable: false, Baselinable: false),
@@ -220,8 +235,11 @@ internal static partial class ConventionRules
         || (Name(c) == "Sleep" && ReceiverIs(c, "Thread"))
         || (Name(c) == "Delay" && ReceiverIs(c, "Task")));
 
+    // Setup may clean up with try/finally (UiTest always writes its diagnostics); only a catch swallows.
     private static IEnumerable<RuleHit> NoTry(SourceFile f, RuleContext _) =>
-        f.Nodes<TryStatementSyntax>().Select(t => new RuleHit(LineOf(t.TryKeyword)));
+        f.Nodes<TryStatementSyntax>()
+            .Where(t => f.Layer != Layer.Setup || t.Catches.Count > 0)
+            .Select(t => new RuleHit(LineOf(t.TryKeyword)));
 
     private static IEnumerable<RuleHit> PlaywrightInternal(SourceFile f, RuleContext _) =>
         f.Nodes<QualifiedNameSyntax>()
@@ -239,6 +257,17 @@ internal static partial class ConventionRules
     private static IEnumerable<RuleHit> PageGotoOwner(SourceFile f, RuleContext _) => Calls(f, c =>
         Name(c) == "GotoAsync" && EnclosingMember(c) is not MethodDeclarationSyntax { Identifier.Text: "NavigateAsync" });
 
+    // shortcut: only URLs written at the call; a URL kept in a constant isn't seen.
+    private static IEnumerable<RuleHit> HardCodedAppUrl(SourceFile f, RuleContext _) =>
+        Calls(f, c => UrlCalls.Contains(Name(c)) && IsAbsoluteUrl(LiteralText(c.ArgumentList.Arguments.FirstOrDefault()?.Expression)))
+            .Concat(f.Nodes<AssignmentExpressionSyntax>()
+                .Where(a => a.Left is IdentifierNameSyntax { Identifier.Text: "BaseURL" } or MemberAccessExpressionSyntax { Name.Identifier.Text: "BaseURL" }
+                    && IsAbsoluteUrl(LiteralText(a.Right)))
+                .Select(Hit));
+
+    private static bool IsAbsoluteUrl(string? text) =>
+        text is not null && (text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+
     private static IEnumerable<RuleHit> NoHttpInTest(SourceFile f, RuleContext _) =>
         f.Nodes<IdentifierNameSyntax>().Where(i => HttpTypes.Contains(i.Identifier.Text)).Select(Hit)
             .Concat(Calls(f, c => Name(c) == "FetchAsync"));
@@ -248,6 +277,12 @@ internal static partial class ConventionRules
         && c.ArgumentList.Arguments.FirstOrDefault()?.Expression is LiteralExpressionSyntax literal
         && literal.IsKind(SyntaxKind.StringLiteralExpression)
         && literal.Token.ValueText.TrimStart().StartsWith("id=", StringComparison.OrdinalIgnoreCase));
+
+    // .First and .Nth() are left alone: where position is the identity (a sorted list), they are right.
+    private static IEnumerable<RuleHit> BrittleSelector(SourceFile f, RuleContext _) => Calls(f, c =>
+        SelectorCalls.Contains(Name(c))
+        && LiteralText(c.ArgumentList.Arguments.FirstOrDefault()?.Expression) is { } selector
+        && Selectors.IsBrittle(selector));
 
     private static IEnumerable<RuleHit> NoConsoleOutput(SourceFile f, RuleContext _) => Calls(f, c =>
         Name(c).StartsWith("Write", StringComparison.Ordinal) && OutputTypes.Any(t => ReceiverIs(c, t)));
@@ -337,6 +372,51 @@ internal static partial class ConventionRules
 
         return classes.Select(c => new RuleHit(LineOf(c.Identifier)));
     }
+
+    // Names match exactly, as in secret-in-test-data: password is a credential, wrongPassword names a made-up value.
+    private static IEnumerable<RuleHit> CredentialLiteral(SourceFile f, RuleContext _)
+    {
+        var named = f.Root.DescendantNodes().Select<SyntaxNode, (string? Name, ExpressionSyntax? Value)>(n => n switch
+        {
+            ParameterSyntax p => (p.Identifier.Text, p.Default?.Value),
+            VariableDeclaratorSyntax v => (v.Identifier.Text, v.Initializer?.Value),
+            PropertyDeclarationSyntax p => (p.Identifier.Text, p.Initializer?.Value),
+            ArgumentSyntax { NameColon: { } colon } a => (colon.Name.Identifier.Text, a.Expression),
+            _ => (null, null),
+        }).Where(x => x.Name is not null && x.Value is not null
+            && SecretFieldNames.Contains(NormalizeFieldName(x.Name)) && !string.IsNullOrEmpty(LiteralText(x.Value)))
+            .Select(x => x.Value!);
+
+        var typed = f.Invocations
+            .Where(c => Name(c) is "FillAsync" or "PressSequentiallyAsync" or "TypeAsync"
+                && c.Expression is MemberAccessExpressionSyntax member
+                && Field(member.Expression).Contains("password", StringComparison.OrdinalIgnoreCase))
+            .Select(c => c.ArgumentList.Arguments.FirstOrDefault()?.Expression)
+            .Where(v => !string.IsNullOrEmpty(LiteralText(v)))
+            .Select(v => v!);
+
+        // The line with every credential on it masked, so each finding keeps its own baseline fingerprint.
+        // A value cut off by the excerpt's length can't be masked in place, so then the whole excerpt is.
+        return named.Concat(typed).GroupBy(LineOf).SelectMany(line =>
+        {
+            var excerpt = f.ExcerptAt(line.Key);
+            var literals = line.Select(v => v.ToString()).ToList();
+            var masked = literals.All(l => excerpt.Contains(l, StringComparison.Ordinal))
+                ? literals.Aggregate(excerpt, (text, l) => text.Replace(l, "\"[redacted]\"", StringComparison.Ordinal))
+                : "[redacted]";
+            return line.Select(_ => new RuleHit(line.Key, masked));
+        });
+    }
+
+    // What a fill targets: the last member name, or the selector or label of a Locator or GetBy* call,
+    // so passwordResetPage.EmailInput is an email field.
+    private static string Field(ExpressionSyntax receiver) => receiver switch
+    {
+        MemberAccessExpressionSyntax member => member.Name.Identifier.Text,
+        IdentifierNameSyntax identifier => identifier.Identifier.Text,
+        InvocationExpressionSyntax call when IsLocatorCall(call) => LiteralText(call.ArgumentList.Arguments.FirstOrDefault()?.Expression) ?? string.Empty,
+        _ => string.Empty,
+    };
 
     // A sibling that can't be read is skipped: the rule then reports what it can see.
     private static string? ReadOrNull(string path)
@@ -704,6 +784,15 @@ internal static partial class ConventionRules
         return name is "Locator" or "FrameLocator" or "QuerySelectorAsync" or "QuerySelectorAllAsync"
             || name.StartsWith("GetBy", StringComparison.Ordinal);
     }
+
+    // A string literal's value, or an interpolated string's text with each hole as "x"; null for anything else.
+    private static string? LiteralText(ExpressionSyntax? expression) => expression switch
+    {
+        LiteralExpressionSyntax literal when literal.IsKind(SyntaxKind.StringLiteralExpression) => literal.Token.ValueText,
+        InterpolatedStringExpressionSyntax interpolated => string.Concat(interpolated.Contents.Select(c =>
+            c is InterpolatedStringTextSyntax text ? text.TextToken.ValueText : "x")),
+        _ => null,
+    };
 
     private static bool IsLocatorType(TypeSyntax type) => SimpleTypeName(type) == "ILocator";
 

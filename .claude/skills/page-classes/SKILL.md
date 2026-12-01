@@ -55,7 +55,7 @@ The order is: constants, fields, constructor, locator properties, locator method
 line. `[anatomy-spacing]`
 
 - **`sealed`**, with a constructor that only checks and stores its arguments. It never navigates, waits or reads data.
-- **Routable pages have `NavigateAsync`,** which goes to the page's own relative `Url`. `BASE_URL` comes from `UiTest`. Only `NavigateAsync` calls `GotoAsync`. `[page-goto-owner]` A page you reach only by clicking, like `HeaderPage`, has no `NavigateAsync`.
+- **Routable pages have `NavigateAsync`,** which goes to the page's own relative `Url`. `BASE_URL` comes from `UiTest`, so `Url` is never an absolute address. `[hard-coded-app-url]` Only `NavigateAsync` calls `GotoAsync`. `[page-goto-owner]` A page you reach only by clicking, like `HeaderPage`, has no `NavigateAsync`.
 - **Methods return `Task`,** or `Task<T>` when the test really uses the value. Never return `this` or another page object. Tests construct the pages they use: `new OrdersPage(Page)`.
 
 ## 3. Compose, never inherit

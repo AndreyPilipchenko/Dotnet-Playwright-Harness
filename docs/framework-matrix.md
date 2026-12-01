@@ -127,7 +127,17 @@ Spiked 2026-11-30 on the adoption pilot, demo-csharp `PlaywrightExamples` (bb242
 - **Layout gaps:** 53 `.cs` files in the Selenium and Appium folders, correctly read as out of scope (none references Microsoft.Playwright).
 - **Proposals:** keep `testMethodAsync: false` (none of 23 test methods ends in Async; the 3 hook methods stay as findings). It proposed keep for `no-locator-in-test`, `no-assertion-in-test` and `test-data-pairing` too, because every test is a flat script, and flagged that together they switch off the page-object layer. The agent and the playbook now ask such rules as one decision. Two written-only `fix` entries: `LoginAsync` on the base test class, and `Expect` wrappers repeated in each test class.
 - **Answers written** (keep `testMethodAsync`, adopt `no-locator-in-test`, `undecided: ["no-assertion-in-test"]`, one profile `fix` and one `later`): `.harness/setup.ps1` exit 0 and adds the profile import; `--write-baseline` records 157 findings, and `migration.md` starts with `## Undecided` listing `no-assertion-in-test`: 35 findings and the `later` entry's title. Then `check-conventions`: `0 failures, 0 warnings, 157 legacy`.
-- **Found by the survey, not fixed here:** `secret-literal` doesn't flag the demo password `secret_sauce` in two tests and as a default parameter in `TestBase.cs`; and the try/catch and locators in `TestBase.cs` escape the rules because the file is in `setup`.
+- **Found by the survey, not fixed here:** `secret-literal` doesn't flag the demo password `secret_sauce` in two tests and as a default parameter in `TestBase.cs`; and the try/catch and locators in `TestBase.cs` escape the rules because the file is in `setup`. (Settled in iteration 6.)
+
+### Adoption pilot, iteration 6 (new Warn rules)
+
+2026-12-01, a copy of the iteration 5 pilot (its answers and 157 baselined findings), harness from `harness/adopt-warn-rules`.
+
+- **Decisions:** `secrets-remembered` stays AntiPattern (not locked: it needs the harness's own `Redaction.cs`, which an adopted project may not have). The secret scanner is unchanged (it skips weak values on purpose, and the pre-write hook shares it); `secret_sauce` is caught by the new `credential-literal` instead. In `setup`, `no-try-outside-utils` reports a `try` with a `catch` (try/finally stays allowed, as in the scaffolded `UiTest`); locators in `setup` stay allowed.
+- **`check-conventions`:** `2 failures, 16 warnings, 157 legacy` (exit 1). `hard-coded-app-url` 12 in 5 files (`GotoAsync` and `ToHaveURLAsync` with `https://www.saucedemo.com/…`, including `TestBase.cs:314`); `credential-literal` 4 (`TestBase.cs:312`, the default `password = "secret_sauce"`, and three fills of the password field in `AuthenticationTests.cs`, one of them the made-up `invalid_password`); `no-try-outside-utils` 2 (`TestBase.cs:171` and `:222`, both try/catch); `brittle-selector` 0 (the pilot uses `data-test` attributes and single classes). The Sauce Labs endpoints held in fields aren't reported. One finding needs an exemption: `NavigationTests.cs:52` checks the external `https://saucelabs.com/`.
+- **Baseline:** `--write-baseline` records 175 findings; `migration.md` has rows for the three rules (`hard-coded-app-url` 12, `credential-literal` 4, `no-try-outside-utils` 2). Then `0 failures, 0 warnings, 175 legacy`, exit 0.
+- **Regression:** a fresh `scaffold --framework nunit` checks 12 files with 0 findings (`ScaffoldedSkeleton_HasNoFindings` covers all three frameworks).
+- Not verified: whether `ToHaveURLAsync` with a relative string resolves against `BaseURL` in .NET. The Playwright 1.64.1 XML docs show only the `Regex` form, so the rule's message says to check a URL with a `Regex`.
 
 ## Output that `hook post-shell` and `ci-summary` must parse
 

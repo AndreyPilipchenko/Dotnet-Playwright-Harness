@@ -80,6 +80,12 @@ as changed locally, so a later update that touches it reports a conflict again.
 The harness instructions in `.harness/templates/CLAUDE.harness.md` are refreshed like any other payload
 file. The import line in `CLAUDE.md` is already there, so the update leaves `CLAUDE.md` unchanged.
 
+**New or wider convention rules.** A newer harness can add a rule or let one check more code, so
+a project that was clean, or fully baselined, can get new findings. After an update, run
+`check-conventions` and show the user the new findings, grouped by rule. Fix them, or, with the user's
+word, record them as legacy again with `--write-baseline`, which also rewrites `.harness/migration.md`.
+A change to the baseline relaxes checks, so it goes through review like any other.
+
 **Files a newer harness adds to the skeleton.** An update refreshes the payload, never your project's
 code. When a skill or `check-conventions` names a skeleton file the project lacks (such as
 `Setup/ApiTest.cs`, the browserless base for tests in `Api/`), render just that file with the values

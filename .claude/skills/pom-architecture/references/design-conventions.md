@@ -69,7 +69,7 @@ resources/testData/            <Feature>TestData.json, one per test class
 - `Input` covers every fillable control, including text areas.
 - Adding a suffix changes this file and the checker together; never invent one in a single page.
 - Declare each locator once, as a member. Actions use the member, never an inline `_page.GetBy…` or `_page.Locator(…)` in a method body. `[locator-in-method-body]`
-- Prefer `GetByRole`, `GetByLabel` and `GetByTestId`. When an id is the only handle, use the CSS form `#email`, never the `id=` engine prefix. `[no-id-engine-prefix]`
+- Prefer `GetByRole`, `GetByLabel` and `GetByTestId`. When an id is the only handle, use the CSS form `#email`, never the `id=` engine prefix. `[no-id-engine-prefix]` Never XPath, a chain of styling classes or more than four steps. `[brittle-selector]`
 
 ## 3. Class anatomy
 
@@ -164,14 +164,14 @@ The JSON:
 
 1. **Separation.** Business code lives in Pages, Apis, Dbs and Helpers. Technical code lives in Utils.
 2. **Encapsulation.** Locators are private and never leave their page. Tests and other classes use actions and `Verify*` methods only. `[locator-visibility]` `[no-locator-in-test]`
-3. **No exception handling outside Utils.** Let failures fail: the Playwright error and the trace tell the story. `[no-try-outside-utils]`
+3. **No exception handling outside Utils.** Let failures fail: the Playwright error and the trace tell the story. `[no-try-outside-utils]` In test setup, `try`/`finally` for cleanup is fine; a `catch` is not.
 4. **No logic in tests.** Tests have no `if`, `switch`, loops, `?:` or `??` fallbacks. `[test-logic]`
    - Business classes keep logic minimal; prefer small intent-named methods over general branching.
    - A case that varies by data becomes one data row per case: `[TestCase]`, `[InlineData]` or `[DataRow]`, or a source method.
 5. **Externalized data.** Test inputs and expected values come from the test class's own JSON, loaded with `TestData.Load<T>("<Feature>")`. `[test-data-source]`
    - Business classes take them as parameters and never load test data. `[no-test-data-in-business-layer]`
-   - A page's own `Url` constant is structure, not data.
-   - Externally provisioned credentials and API keys come from environment variables or user-secrets, never from source or JSON. `[secret-literal]` Read them through `Secrets.Get`, which hands each value to `Redaction` so traces and browser diagnostics mask it. `[secrets-remembered]`
+   - A page's own `Url` constant is structure, not data. It is a relative path: the application's address comes from `BASE_URL` (and `API_URL`), never from an absolute URL in code. `[hard-coded-app-url]`
+   - Externally provisioned credentials and API keys come from environment variables or user-secrets, never from source or JSON. `[secret-literal]` That includes weak demo passwords typed into a password field or given to a name like `password`. `[credential-literal]` Read them through `Secrets.Get`, which hands each value to `Redaction` so traces and browser diagnostics mask it. `[secrets-remembered]`
    - Fixed synthetic values, including deliberately invalid passwords, belong in the JSON, named for what they are (`wrongPassword`, not `password`). A field named like a secret that holds a value is flagged. `[secret-in-test-data]`
 6. **Actions act; validations verify.**
    - Every assertion lives in a `Verify*` method on a business class, using web-first `Assertions.Expect`. `[no-assertion-in-test]` `[action-verify-separation]`
