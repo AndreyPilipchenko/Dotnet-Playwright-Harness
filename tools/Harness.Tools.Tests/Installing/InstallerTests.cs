@@ -110,6 +110,32 @@ public class InstallerTests
     }
 
     [Fact]
+    public void Rerun_KeepsConventionSettings()
+    {
+        using var root = new TempDir();
+        root.Write(".harness/project.json", """{ "framework": "nunit", "conventions": { "rules": { "no-locator-in-test": "off" }, "names": { "testMethodAsync": false } } }""");
+
+        Install(root, framework: null);
+
+        Assert.Equal("off", Project(root)["conventions"]!["rules"]!["no-locator-in-test"]!.GetValue<string>());
+        Assert.False(Project(root)["conventions"]!["names"]!["testMethodAsync"]!.GetValue<bool>());
+    }
+
+    [Theory]
+    [InlineData("""{ "rules": { "no-hard-wait": "off" } }""", "no-hard-wait")]
+    [InlineData("""{ "names": { "verifyPrefix": "" } }""", "verifyPrefix")]
+    public void InvalidConventionSettings_AreRefused_AndNothingIsWritten(string conventions, string named)
+    {
+        using var root = new TempDir();
+        root.Write(".harness/project.json", $$"""{ "framework": "nunit", "conventions": {{conventions}} }""");
+
+        var ex = Assert.Throws<InstallException>(() => Install(root, framework: null));
+
+        Assert.Contains(named, ex.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(root.Combine(".claude", "settings.json")));
+    }
+
+    [Fact]
     public void ChangingTheFramework_OfAnInstalledProject_IsRefused()
     {
         using var root = new TempDir();

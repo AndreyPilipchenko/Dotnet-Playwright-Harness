@@ -39,6 +39,7 @@ Look for each of these, added or changed by this diff:
 | Suppression | `#pragma warning disable`, `NoWarn`, a severity lowered in `.editorconfig`, `TreatWarningsAsErrors` turned off |
 | Exemption | a new `// conventions-ok:` |
 | Baseline | any change to `.harness/conventions-baseline.json` |
+| Project conventions | any change to `conventions.rules` or `conventions.names` in `.harness/project.json`: a rule switched off or set to `warn`, or a name that lets more code through |
 | Bug link | a new `bug:<id>` category on a test |
 
 A pattern can't see everything. Read the diff for what it hides.

@@ -75,6 +75,7 @@ internal static partial class Installer
         try
         {
             Conventions.LayerMap.Parse(project["layout"]);
+            Conventions.ConventionSettings.Parse(project["conventions"]);
         }
         catch (Conventions.ConventionException ex)
         {
