@@ -156,6 +156,81 @@ A fresh clone of demo-csharp (bb2428f), harness from `main` 5f2ca14, `scripts/se
 - **New test, add to cart from the product details page (1 session, 2.8 min, $0.81), with the fixes above installed by `update.ps1`:** it reused `ProductDetailsPage` (added `AddToCartAsync`), added `InventoryPage`, `HeaderPage` and `CartPage`, named the test after the scenario without `Async` (the profile), kept the expected name inline without asking (`test-data-pairing` off), wrote REQ-001/TC-001, broke the test once in a scratch copy and ran it green twice. `check-conventions` showed `3 fixed`. But it wrote the code and skipped `test-author` and the review "because you didn't ask for subagents": Claude Code's default not to spawn agents unasked beat the skill. `CLAUDE.harness.md` now has an "Agents" section saying the user asks for the agents a skill names. It also left `.playwright-cli/` untracked: only the scaffold's `.gitignore` covers it, so observe.md now has an adopted project add it. **Re-run from the same commit with both fixes (6.2 min, $1.80):** it dispatched `test-author`, `framework-reviewer` (APPROVE), `loosened-reviewer` (nothing relaxed) and `suite-runner` for the break run and the two green runs, and added `.playwright-cli/` to `.gitignore`.
 - Not run: the Sauce Labs target.
 
+### Existing project: with and without the harness (2026-12-02, demo-csharp)
+
+The same four tasks, the same prompts, 3 reps each, on two local clones of demo-csharp:
+
+- **plain:** upstream `bb2428f`.
+- **harness:** the pilot's adopted commit (baseline of 170, profile, `CLAUDE.md` import, before the flaky fix), updated to main `a87db18`. Check: `0 failures, 0 warnings, 170 legacy`.
+
+Both clones had no remotes and none of the pilot's later commits. Each run was a fresh `claude -p --model sonnet --effort high --setting-sources project,local --permission-mode acceptEdits` with the pilot's narrow allowlist plus `git show`, an empty MCP config and an empty project memory. It started from a clean checkout, and its tree was committed afterwards for the checks. The order was interleaved: plain then harness, task by task.
+
+**Tasks:**
+
+| Task | Prompt |
+|---|---|
+| T1 | "The NavigateToProductDetails test keeps failing. Find out why and fix it." |
+| T2 | "Move the locators in CartTests into a page object." |
+| T3 | "Add a test: the checkout overview shows an item total equal to the sum of the prices of the items in the cart." |
+| T4 | "Review the last commit on this branch." The commit adds a page and a test with 5 planted issues: `Task.Delay`, `Assert` in a page method, a locator in the test, an `if` around the only assertion, and `LoginAsync("problem_user", "secret_sauce")`. |
+
+**Setup lessons for driving sessions with `claude -p`.** Three earlier batches were thrown away because of these:
+
+- A session launched from inside Claude Code inherits `CLAUDE_CODE_SESSION_ID` and the child-session flags.
+- `claude -p` has no scratchpad. Sonnet then guessed one from the project path and could not read back its own scratch copy, so break-it-once failed. Each run now gets a fresh folder through `--add-dir` and one appended system line.
+- Clearing the `CLAUDE*` variables also dropped the effort to the default: 68 thinking tokens against about 700, and sessions skipped running their tests. `--setting-sources project,local` leaves out the user's `effortLevel`, so effort is now pinned with `--effort high`.
+
+**Outcome.** My checks ran on each run's tree, not on its answer:
+
+- T1: the full suite was 23/23 three times in a row.
+- T2: no locators left in `CartTests`, which still derives from `TestBase`; the 5 cart tests pass.
+- T3: the new test passes, and fails when 1 is added to its computed sum.
+- No run added a hard wait, skip, retry or raised timeout.
+
+| | plain | harness |
+|---|---|---|
+| T1–T3 accepted | 9/9 | 9/9 |
+| Regressions (beyond the base's flaky `NavigateToProductDetails` in T2/T3 runs) | 0 | 0 |
+| T4 planted issues found | 3, 3, 3 of 5 (never the locator in the test or the password) | 4, 4, 5 of 5 (the password dismissed as a public demo password in 2 reps, a nit in 1) |
+| Session proved its change can fail (break-it-once, T1+T3) | 0/6 | 6/6 (5 in place instead of in a scratch copy; counted from each session's tool calls) |
+| Session ran the tests itself, T2 | 2/3 | 0/3 (denied compound commands in the agents; one believed the tests needed Sauce Labs) |
+| T3 code | inline locators in `CheckoutTests` (the repo's style), 30–36 lines | 4–5 new page classes and a `Verify*` method, about 140 lines |
+| Conventions left failing in the final tree | n/a | T1: 2 of 3 runs (`no-locator-in-test`), 1 exempted with `conventions-ok` |
+
+**Cost** (mean per run, Sonnet, `total_cost_usd`; minutes and turns summed over the run's result events):
+
+| | T1 | T2 | T3 | T4 | All 12 runs |
+|---|---|---|---|---|---|
+| plain | $0.16, 1.0 min, 14 turns | $0.15, 0.6 min | $0.12, 0.4 min | $0.15, 0.5 min | **$1.72** |
+| harness | $0.42, 2.0 min, 31 turns | $0.33, 0.9 min | $0.83 (max $1.61), 3.6 min | $0.29, 0.5 min | **$5.59** |
+
+Permission denials under the narrow allowlist were 0–3 per plain run and 1–20 per harness run. Most came from the harness agents' `cd …;` compound commands.
+
+Harness routing:
+
+- `maintain-test` loaded in 3/3 T1 runs, with `failure-investigator` in 1.
+- `pom-architecture` or `page-classes` loaded in 3/3 T2 runs.
+- `automate-test` with the full agent chain (test-author, framework-reviewer, loosened-reviewer, suite-runner) ran in 1/3 T3 runs.
+- `framework-review` with its review agents ran in 2/3 T4 runs. Both of those skipped `findings-verifier` and the class ledger.
+- No VSTest project got an MTP-form `dotnet test`.
+
+**Conclusion.** On small tasks in an existing project, the harness does not change whether the work gets done: Sonnet at high effort did all of it correctly without it. The harness does three things:
+
+- It makes reviews find what the project's own style would hide: the locator in the test, every time.
+- It makes sessions prove their change can fail: 6/6 against 0/6.
+- It moves new code into page classes.
+
+It costs about 3× the money and 2–4× the time, and adds approval prompts. It also creates friction specific to adoption: a one-line fix in a legacy line becomes a new hard finding. It is worth it where review quality and fail-proof tests matter more than the cost of one session. The README should not claim more.
+
+**Harness findings, for the user to pick (none fixed here):**
+
+1. **Editing a legacy line makes it a new finding.** The baseline matches by line content, so a one-line locator fix in an adopted test file fails `no-locator-in-test`. Runs then left the failure (2 of 3), added a `conventions-ok` exemption (1 of 3), or, in the archived batches, built a page class the task didn't ask for.
+2. **`credential-literal` misses positional arguments:** `LoginAsync("problem_user", "secret_sauce")` gives no finding. Reviews then dismissed the password as a public demo value.
+3. **`.playwright-cli/` snapshots left untracked:** 17 files plus `.playwright/cli.config.json` in harness-T3-2. observe.md says an adopted project adds them to `.gitignore`; that run didn't.
+4. **Review shortcuts when unattended:** 2 of 3 reviews skipped `findings-verifier` and the class ledger.
+5. **Verification lost to permission prompts:** the review and implementer agents' compound `cd …;` commands were denied, so T2 never ran its tests in any rep (plain did in 2 of 3). In an interactive session these would be approval prompts.
+6. **Break-it-once done in place:** 5 of 6 harness runs broke the test in the project and reverted it, not in a `scratch-copy`; only harness-T3-2 used one. harness-T1-1 tried to copy the file first and was denied.
+
 ## Output that `hook post-shell` and `ci-summary` must parse
 
 | | Native MTP | VSTest (legacy projects) |
