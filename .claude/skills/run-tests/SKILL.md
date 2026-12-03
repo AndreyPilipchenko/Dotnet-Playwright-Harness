@@ -87,7 +87,8 @@ dotnet test --project <csproj> --no-build --report-trx --results-directory TestR
 Give it:
 
 - the work folder (the repository root, or a scratch copy)
-- the exact commands in order, such as `dotnet build` and then the test command
+- the exact commands in order, such as `dotnet build` and then the test command; for a scratch copy,
+  with the copy's absolute paths, and never with `cd` or `Set-Location` in front
 - the expected test count for each run
 
 It returns a `STATUS:` line, then per command the exit code, the summary line, the counts and the

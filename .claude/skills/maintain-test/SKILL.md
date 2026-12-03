@@ -27,7 +27,7 @@ Not sure which? Diagnose only, and offer the fix.
 
 | Cause | Route |
 |---|---|
-| Test or framework defect: a locator, wait, data, cleanup or code error | Dispatch `test-author` with the diagnosis, and write the code through pom-architecture's conventions. Then run automate-test's [review](../automate-test/references/playbook.md#5-review), [break it once](../automate-test/references/playbook.md#6-break-it-once) and [verify](../automate-test/references/playbook.md#7-verify). |
+| Test or framework defect: a locator, wait, data, cleanup or code error | Dispatch `test-author` with the diagnosis, and write the code through pom-architecture's conventions. Then run automate-test's [review](../automate-test/references/playbook.md#5-review), [break it once](../automate-test/references/playbook.md#6-break-it-once) (in a scratch copy, never in the project) and [verify](../automate-test/references/playbook.md#7-verify). |
 | Product defect | Don't change the test. Write the record and add `bug:<id>` (bug-report). It stays red until the fix ships. |
 | Accepted requirement change | requirements-analysis and test-case-design update the REQ and the TC first, then automate-test re-automates. |
 | Environment or dependency: app down, test data missing, a credential expired, a CI image | Name the owner and the exact condition to fix. No code change. |

@@ -23,7 +23,7 @@ If the command or the error is missing, stop and report `STATUS: NEEDS_CONTEXT`.
 
 ## Step 1: reproduce once
 
-Run the scoped command **once**, with a new label, such as `investigate-<n>`. If the same
+Run the scoped command **once**, on its own (never with `cd` or `Set-Location` in front: a compound command is refused in an unattended session), with a new label, such as `investigate-<n>`. If the same
 selection already failed in this session with no edit since, the pre-shell hook blocks it, even
 with a new label. In that case read the existing TRX. Never change the command just to get past
 the block. From the TRX or the output, read the

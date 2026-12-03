@@ -16,7 +16,7 @@ Adapted from claude-code-harness (MIT, see NOTICE.md).
 
 - The source document's path. Read all of it.
 - The requirement lines: `[L<n>] <the line, verbatim>`.
-- The work folder. Run every command there.
+- The work folder. Run every command there. Never put `cd` or `Set-Location` in front of a command: a compound command needs approval, and an unattended session refuses it. Run each command on its own; when the work folder is not your shell's folder, give it the work folder's absolute paths (`git -C <work folder> ...`, `dotnet build <absolute .csproj>`, `--project <absolute path>`).
 
 If any of these is missing, stop and report `STATUS: NEEDS_CONTEXT`.
 

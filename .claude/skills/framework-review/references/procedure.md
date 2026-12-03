@@ -2,7 +2,7 @@
 
 For the `framework-reviewer` agent. Adapted from the Playwright POM Harness (MIT, see NOTICE.md).
 
-Run every command from the work folder. Your output is the verdict block in section 7.
+Run every command from the work folder. Never put `cd` or `Set-Location` in front of a command: a compound command needs approval, and an unattended session refuses it. Run each command on its own; when the work folder is not your shell's folder, give it the work folder's absolute paths (`git -C <work folder> ...`, `dotnet build <absolute .csproj>`, `--project <absolute path>`). Your output is the verdict block in section 7.
 
 ## 1. Scope
 

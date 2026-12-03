@@ -26,8 +26,9 @@ If that fails (no Node, or no network for npx), use the probe-test fallback belo
 **Once per project:** limit the browser to the application's origin. Copy
 [`../assets/cli.config.json`](../assets/cli.config.json) to `.playwright/cli.config.json` and
 replace the origin with the one from `BASE_URL`, such as `https://shop.test.example`. The CLI reads
-that file without a flag. `.playwright-cli/` (its snapshots and logs) is gitignored by the scaffold;
-in a project the scaffold didn't make, add `.playwright-cli/` to the root `.gitignore` in the same step.
+that file without a flag. `.playwright-cli/` (its snapshots and logs) is gitignored by the scaffold,
+and `install` adds it to an adopted project's root `.gitignore`. If the root `.gitignore` still lacks
+it (a project adopted before that), add `.playwright-cli/` in the same step.
 
 | Need | Command (each prefixed with `npx --yes @playwright/cli@0.1.23`) |
 |---|---|

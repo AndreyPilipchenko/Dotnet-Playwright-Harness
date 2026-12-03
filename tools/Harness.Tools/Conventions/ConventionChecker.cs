@@ -325,8 +325,9 @@ internal static class ConventionChecker
 
     /// <summary>
     /// Marks findings that match a baseline entry as legacy. Entries match by fingerprint (rule, file and
-    /// line text), not by line number, so unrelated edits that move a line keep it legacy. Also returns how
-    /// many entries matched nothing.
+    /// line text), not by line number, so unrelated edits that move a line keep it legacy. A finding left
+    /// over then takes an entry of the same rule and file that matched nothing, so editing a legacy line
+    /// keeps it legacy while a file's count per rule never grows. Also returns how many entries matched nothing.
     /// </summary>
     private static (List<Finding> Findings, int Unmatched) ApplyBaseline(string root, List<Finding> findings)
     {
@@ -337,6 +338,7 @@ internal static class ConventionChecker
         }
 
         var known = new Dictionary<string, int>(StringComparer.Ordinal);
+        var places = new Dictionary<string, string>(StringComparer.Ordinal);
         try
         {
             var entries = JsonNode.Parse(File.ReadAllText(path))?["entries"]?.AsArray()
@@ -350,6 +352,7 @@ internal static class ConventionChecker
                 }
 
                 known[fingerprint] = known.GetValueOrDefault(fingerprint) + 1;
+                places[fingerprint] = Place(entry["rule"]!.GetValue<string>(), entry["file"]!.GetValue<string>());
             }
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
@@ -371,6 +374,25 @@ internal static class ConventionChecker
             }
         }
 
-        return (result, known.Values.Sum());
+        // Second pass, after every exact match has taken its entry: an edited legacy line.
+        var leftover = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (fingerprint, count) in known.Where(kv => kv.Value > 0))
+        {
+            leftover[places[fingerprint]] = leftover.GetValueOrDefault(places[fingerprint]) + count;
+        }
+
+        for (var i = 0; i < result.Count; i++)
+        {
+            var place = Place(result[i].Rule, result[i].File);
+            if (!result[i].Legacy && ConventionRules.ById(result[i].Rule).Baselinable && leftover.GetValueOrDefault(place) > 0)
+            {
+                leftover[place]--;
+                result[i] = result[i] with { Legacy = true };
+            }
+        }
+
+        return (result, leftover.Values.Sum());
     }
+
+    private static string Place(string rule, string file) => $"{rule}|{file}";
 }

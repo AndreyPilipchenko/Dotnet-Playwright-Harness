@@ -172,7 +172,7 @@ The JSON:
 5. **Externalized data.** Test inputs and expected values come from the test class's own JSON, loaded with `TestData.Load<T>("<Feature>")`. `[test-data-source]`
    - Business classes take them as parameters and never load test data. `[no-test-data-in-business-layer]`
    - A page's own `Url` constant is structure, not data. It is a relative path: the application's address comes from `BASE_URL` (and `API_URL`), never from an absolute URL in code. `[hard-coded-app-url]`
-   - Externally provisioned credentials and API keys come from environment variables or user-secrets, never from source or JSON. `[secret-literal]` That includes weak demo passwords typed into a password field or given to a name like `password`. `[credential-literal]` Read them through `Secrets.Get`, which hands each value to `Redaction` so traces and browser diagnostics mask it. `[secrets-remembered]`
+   - Externally provisioned credentials and API keys come from environment variables or user-secrets, never from source or JSON. `[secret-literal]` That includes weak demo passwords typed into a password field, given to a name like `password`, or passed as the second argument of a `Login`, `SignIn` or `Authenticate` call; a demo site's well-known public password is no exception. `[credential-literal]` Read them through `Secrets.Get`, which hands each value to `Redaction` so traces and browser diagnostics mask it. `[secrets-remembered]`
    - Fixed synthetic values, including deliberately invalid passwords, belong in the JSON, named for what they are (`wrongPassword`, not `password`). A field named like a secret that holds a value is flagged. `[secret-in-test-data]`
 6. **Actions act; validations verify.**
    - Every assertion lives in a `Verify*` method on a business class, using web-first `Assertions.Expect`. `[no-assertion-in-test]` `[action-verify-separation]`
@@ -302,7 +302,7 @@ These differences are settled. Do not reintroduce the TypeScript form.
 
 - A deliberate exception carries `// conventions-ok: <reason>` on the line, or on the line above. The reason is required; reviewers read every one.
   - `secret-literal` and `playwright-internal-api` cannot be exempted.
-- A project adopting the harness can record its existing findings once with `check-conventions --write-baseline`. They are then reported as legacy and never hide a new finding. When legacy code is fixed, a full check reports the entries as `fixed`; on a clean check, `--write-baseline` drops them, so the same line can't come back unnoticed.
+- A project adopting the harness can record its existing findings once with `check-conventions --write-baseline`. They are then reported as legacy and never hide a new finding. Editing a legacy line keeps it legacy, as long as the file has no more findings of that rule than were recorded. When legacy code is fixed, a full check reports the entries as `fixed`; on a clean check, `--write-baseline` drops them, so the same line can't come back unnoticed.
   - Fix legacy code when you touch it for another reason. Don't mass-rename working code.
 - A project can keep some of its own conventions in `.harness/project.json` under `conventions`. Where it does, follow the project's setting, not the names in §2:
   - `names`: `testMethodAsync` (`false`: test methods have no `Async` suffix), `locatorSuffixes`, `testClassSuffix` and `verifyPrefix` (the prefix that §2 calls `Verify`).

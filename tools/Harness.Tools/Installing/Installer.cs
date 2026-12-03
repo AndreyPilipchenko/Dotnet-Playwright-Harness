@@ -119,6 +119,12 @@ internal static partial class Installer
         Write(projectPath, project.ToJsonString(Indented));
         Write(settingsPath, settings.ToJsonString(Indented));
         UpdateGitignore(Path.Combine(root, ".harness", ".gitignore"));
+        if (adopted is not null)
+        {
+            // A scaffolded project's .gitignore already has it; an adopted one would commit playwright-cli's snapshots.
+            IgnorePlaywrightCli(Path.Combine(root, ".gitignore"));
+        }
+
         var claudeMd = ClaudeMd.Ensure(Path.Combine(root, "CLAUDE.md"), profile);
 
         return new InstallResult(projectPath, settingsPath, CountHandlers(template), userHandlers, claudeMd) { Adopted = adopted, Profile = profile };
@@ -324,6 +330,18 @@ internal static partial class Installer
 
         lines.AddRange(missing);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllLines(path, lines, Utf8NoBom);
+    }
+
+    private static void IgnorePlaywrightCli(string path)
+    {
+        var lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : [];
+        if (lines.Any(l => l.Trim().Trim('/') == ".playwright-cli"))
+        {
+            return;
+        }
+
+        lines.Add(".playwright-cli/");
         File.WriteAllLines(path, lines, Utf8NoBom);
     }
 
