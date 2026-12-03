@@ -42,6 +42,7 @@ unchanged.
 
 ## Never
 
+- Put `cd` or `Set-Location` in front of a command: a compound command needs approval, and an unattended session refuses it. Run each command on its own.
 - Change a test case's steps or expected results, or the case's `automation` field.
 - Weaken a check to make it easier to pass, or add a skip, retry, sleep, literal timeout or `try`.
 - Use a real person's account or put a secret in source or JSON.

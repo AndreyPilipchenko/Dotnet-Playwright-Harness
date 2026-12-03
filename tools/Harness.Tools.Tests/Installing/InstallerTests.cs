@@ -480,6 +480,55 @@ public class InstallerTests
         Assert.Contains("tools/**/obj/", lines);
     }
 
+    // ── root .gitignore of an adopted project ────────────────────────────
+
+    [Fact]
+    public void ExistingProject_FirstInstall_IgnoresPlaywrightCliSnapshots_KeepingTheRest()
+    {
+        using var root = new TempDir();
+        TestProject(root, "Shop.Tests/Shop.Tests.csproj");
+        root.Write(".gitignore", "bin/\nobj/\n");
+
+        Install(root, framework: null);
+
+        Assert.Equal(["bin/", "obj/", ".playwright-cli/"], File.ReadAllLines(root.Combine(".gitignore")));
+    }
+
+    [Theory]
+    [InlineData(".playwright-cli/")]
+    [InlineData("/.playwright-cli")]
+    public void ExistingProject_FirstInstall_DoesNotRepeatAnIgnoreLineItHas(string existing)
+    {
+        using var root = new TempDir();
+        TestProject(root, "Shop.Tests/Shop.Tests.csproj");
+        root.Write(".gitignore", existing + "\n");
+
+        Install(root, framework: null);
+
+        Assert.Equal([existing], File.ReadAllLines(root.Combine(".gitignore")));
+    }
+
+    [Fact]
+    public void ExistingProject_WithoutAGitignore_GetsOne()
+    {
+        using var root = new TempDir();
+        TestProject(root, "Shop.Tests/Shop.Tests.csproj");
+
+        Install(root, framework: null);
+
+        Assert.Contains(".playwright-cli/", File.ReadAllLines(root.Combine(".gitignore")));
+    }
+
+    [Fact]
+    public void NewProject_Install_LeavesTheRootGitignoreToTheScaffold()
+    {
+        using var root = new TempDir();
+
+        Install(root);
+
+        Assert.False(File.Exists(root.Combine(".gitignore")));
+    }
+
     // ── command line ─────────────────────────────────────────────────────
 
     [Fact]

@@ -67,6 +67,45 @@ public class ConventionCheckerTests
     }
 
     [Fact]
+    public void Baseline_AnEditedLegacyLine_StaysLegacy()
+    {
+        using var host = new ConventionHost().Write(PagePath, WithWait(string.Empty));
+        ConventionChecker.WriteBaseline(host.Root.Path, host.Check());
+
+        host.Write(PagePath, "class LoginPage\n{\n    async Task XAsync()\n    {\n        await Task.Delay(250);\n    }\n}");
+
+        var report = host.Check();
+        Assert.All(report.Findings.Where(f => f.Rule == "no-hard-wait"), f => Assert.True(f.Legacy));
+        Assert.Equal(0, report.FixedCount);
+    }
+
+    [Fact]
+    public void Baseline_AnEditedLineAndANewOne_OnlyTheExtraIsNew()
+    {
+        using var host = new ConventionHost().Write(PagePath, WithWait(string.Empty));
+        ConventionChecker.WriteBaseline(host.Root.Path, host.Check());
+
+        host.Write(PagePath, "class LoginPage\n{\n    async Task XAsync()\n    {\n        await Task.Delay(250);\n        await Task.Delay(300);\n    }\n}");
+
+        var waits = host.Check().Findings.Where(f => f.Rule == "no-hard-wait").ToList();
+        Assert.Equal(2, waits.Count);
+        Assert.Single(waits, f => !f.Legacy);
+    }
+
+    [Fact]
+    public void Baseline_AnotherFilesLeftoverEntry_DoesNotCoverANewFinding()
+    {
+        const string otherPage = "src/Acme.Framework/Pages/CartPage.cs";
+        using var host = new ConventionHost().Write(otherPage, WithWait(string.Empty).Replace("LoginPage", "CartPage", StringComparison.Ordinal));
+        ConventionChecker.WriteBaseline(host.Root.Path, host.Check());
+
+        host.Write(otherPage, "class CartPage\n{\n}");
+        host.Write(PagePath, WithWait(string.Empty));
+
+        Assert.Contains(host.Check().Findings, f => f.Rule == "no-hard-wait" && f.File == PagePath && !f.Legacy);
+    }
+
+    [Fact]
     public void Baseline_RefusesToRecordSecrets()
     {
         var strong = "ABC123abc456" + "def789ghijklmnop=";
@@ -795,6 +834,18 @@ public class ConventionCheckerTests
         using var hooks = new HookTestHost();
         hooks.Root.Write(PagePath, WithWait(string.Empty));
         ConventionChecker.WriteBaseline(hooks.Root.Path, ConventionChecker.Run(hooks.Root.Path, files: null));
+
+        Assert.Equal(0, hooks.AfterEdit(PagePath).Code);
+    }
+
+    [Fact]
+    public void PostEdit_AnEditedBaselinedLine_IsNotBlocked()
+    {
+        using var hooks = new HookTestHost();
+        hooks.Root.Write(PagePath, WithWait(string.Empty));
+        ConventionChecker.WriteBaseline(hooks.Root.Path, ConventionChecker.Run(hooks.Root.Path, files: null));
+
+        hooks.Root.Write(PagePath, "class LoginPage\n{\n    async Task XAsync()\n    {\n        await Task.Delay(250);\n    }\n}");
 
         Assert.Equal(0, hooks.AfterEdit(PagePath).Code);
     }

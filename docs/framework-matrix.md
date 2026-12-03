@@ -231,6 +231,15 @@ It costs about 3× the money and 2–4× the time, and adds approval prompts. It
 5. **Verification lost to permission prompts:** the review and implementer agents' compound `cd …;` commands were denied, so T2 never ran its tests in any rep (plain did in 2 of 3). In an interactive session these would be approval prompts.
 6. **Break-it-once done in place:** 5 of 6 harness runs broke the test in the project and reverted it, not in a `scratch-copy`; only harness-T3-2 used one. harness-T1-1 tried to copy the file first and was denied.
 
+**Fixed afterwards (2026-12-03, `harness/comparison-fixes`).** Checked by unit tests only; the comparison was not re-run.
+
+1. The baseline matches in two passes: exact fingerprint first, then a leftover entry of the same rule and file. An edited legacy line stays legacy, and a file's count per rule can't grow.
+2. `credential-literal` also flags a literal second positional argument of a `Login`, `LogIn`, `SignIn`, `SignInAs` or `Authenticate` call (with or without `Async`). design-conventions says a well-known demo password is no exception.
+3. On adoption, `install` adds `.playwright-cli/` to the root `.gitignore`. observe.md keeps the step for projects adopted earlier.
+4. framework-review: the verifier step can't be skipped for a short diff, the ledger starts on the first review, and the report ends with a `Verified: … ledger: …` line.
+5. The rerun hook takes a run's location from an absolute `--project` path, or VSTest's project path, before the shell's folder. suite-runner no longer puts `Set-Location` in front of commands, and every agent that runs commands is told never to use `cd`/`Set-Location` compounds. This replaces the decision recorded under the pilot-4 fixes below, which kept those compounds.
+6. maintain-test repeats automate-test's rule: break in a scratch copy, never in the project. With 5 fixed, the scratch run is one plain command.
+
 ## Output that `hook post-shell` and `ci-summary` must parse
 
 | | Native MTP | VSTest (legacy projects) |

@@ -23,7 +23,8 @@ Confirm the framework and the name with the user first: changing the framework l
 every test.
 
 The script copies the payload, builds the tool, writes `.harness/project.json` and merges the harness
-hooks into `.claude/settings.json`. Your own settings entries are kept.
+hooks into `.claude/settings.json`. Your own settings entries are kept. When it adopts an existing
+project, it also adds `.playwright-cli/` to the root `.gitignore`, so playwright-cli's snapshots aren't committed.
 
 It also makes the project's root `CLAUDE.md` import the harness instructions with one line,
 `@.harness/templates/CLAUDE.harness.md`. If there is no `CLAUDE.md`, it creates one. If there is one,

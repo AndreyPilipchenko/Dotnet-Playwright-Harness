@@ -19,7 +19,7 @@ If the scope is missing, stop and report `STATUS: NEEDS_CONTEXT`.
 
 ## Step 1: the list
 
-Read the diff, in the work folder, including untracked files:
+Read the diff, in the work folder, including untracked files. Never put `cd` or `Set-Location` in front of a command: a compound command needs approval, and an unattended session refuses it. Run each command on its own; when the work folder is not your shell's folder, give it the work folder's absolute paths (`git -C <work folder> ...`, `dotnet build <absolute .csproj>`, `--project <absolute path>`).
 
 ```powershell
 git diff <base> --

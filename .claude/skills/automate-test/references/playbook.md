@@ -90,9 +90,9 @@ For a case with several expected results, break the one most likely to be checke
 
 The break run happens in the scratch copy, which is outside the project, so the pre-shell rerun
 hook doesn't count it: it neither blocks a second break attempt nor the stage 7 runs. That works
-because the hook reads the folder the run happens in. `suite-runner` starts each command with
-`Set-Location <work folder>` for that reason. Don't run the break from the project root with a path
-to the copy.
+because the hook reads the absolute project path of the run, so give the break commands the copy's
+absolute paths (`dotnet build <copy>\tests\<Name>.Tests\<Name>.Tests.csproj`, `dotnet test --project
+<copy>\tests\...`), one plain command each, never with `cd` or `Set-Location` in front.
 
 ### A case that must be red
 

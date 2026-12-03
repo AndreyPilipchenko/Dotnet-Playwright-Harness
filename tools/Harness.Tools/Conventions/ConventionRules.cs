@@ -424,9 +424,17 @@ internal static partial class ConventionRules
             .Where(IsWrittenCredential)
             .Select(v => v!);
 
+        // A sign-in call given the password positionally: LoginAsync("user", "secret"). The name is the only clue
+        // without a semantic model, so only the second argument of a Login/LogIn/SignIn/Authenticate call counts.
+        var signIn = f.Invocations
+            .Where(c => SignInCall().IsMatch(Name(c)) && c.ArgumentList.Arguments.Count >= 2)
+            .Select(c => c.ArgumentList.Arguments[1])
+            .Where(a => a.NameColon is null && IsWrittenCredential(a.Expression))
+            .Select(a => a.Expression);
+
         // The line with every credential on it masked, so each finding keeps its own baseline fingerprint.
         // A value cut off by the excerpt's length can't be masked in place, so then the whole excerpt is.
-        return named.Concat(typed).GroupBy(LineOf).SelectMany(line =>
+        return named.Concat(typed).Concat(signIn).GroupBy(LineOf).SelectMany(line =>
         {
             var excerpt = f.ExcerptAt(line.Key);
             var literals = line.Select(v => v.ToString()).ToList();
@@ -876,6 +884,10 @@ internal static partial class ConventionRules
     // An environment variable name with at least one underscore, such as APP_PASSWORD.
     [GeneratedRegex(@"^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$")]
     private static partial Regex EnvironmentName();
+
+    // LoginAsync, LogInAsync, SignInAsync, SignInAsAsync, AuthenticateAsync; not LogoutAsync or LoginPageAsync.
+    [GeneratedRegex(@"^(?:Log[Ii]n|SignIn|SignInAs|Authenticate)(?:Async)?$")]
+    private static partial Regex SignInCall();
 
     [GeneratedRegex(@"^I[A-Z]")]
     private static partial Regex InterfaceName();

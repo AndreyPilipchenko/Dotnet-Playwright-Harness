@@ -85,6 +85,8 @@ public class ConventionRuleTests
         { "credential-literal", TestPath, "class LoginTests\n{\n    void X()\n    {\n        password = \"secret_sauce\"; // <-\n    }\n}" },
         { "credential-literal", PagePath, "class LoginPage\n{\n    private string Password => \"secret_sauce\"; // <-\n}" },
         { "credential-literal", PagePath, "class LoginPage\n{\n    private const string Password = \"PASSWORD\"; // <-\n}" },
+        { "credential-literal", TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        await LoginAsync(\"problem_user\", \"secret_sauce\"); // <-\n    }\n}" },
+        { "credential-literal", TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        await authApi.SignInAsync(\"a@b.c\", \"Pa55word\", true); // <-\n    }\n}" },
 
         { "test-data-pairing", TestPath, "public class LoginTests // <-\n{\n    [Test]\n    public Task LogsInAsync() => Task.CompletedTask;\n}" },
 
@@ -187,6 +189,7 @@ public class ConventionRuleTests
         { "secrets-remembered", UtilPath, "public static class Waits\n{\n}" },
         { "credential-literal", TestPath, "class LoginTests\n{\n    async Task XAsync(string password = \"\")\n    {\n        var token = Secrets.Get(\"APP_TOKEN\");\n        var wrongPassword = \"nope\";\n        await EmailInput.FillAsync(\"a@b.c\");\n        await PasswordInput.FillAsync(token);\n    }\n}" },
         { "credential-literal", PagePath, "class LoginPage\n{\n    private const string Password = \"APP_PASSWORD\";\n\n    void X()\n    {\n        var password = $\"Pw-{Guid.NewGuid()}\";\n    }\n}" },
+        { "credential-literal", TestPath, "class LoginTests\n{\n    async Task XAsync()\n    {\n        await LoginAsync(user, Secrets.Get(\"APP_PASSWORD\"));\n        await LoginAsync(\"problem_user\", \"\");\n        await LoginAsync(\"problem_user\");\n        await LoginAsync(\"problem_user\", \"APP_PASSWORD\");\n        await LogoutAsync(\"a\", \"b\");\n    }\n}" },
         { "credential-literal", PagePath, "class ForgotPasswordPage\n{\n    async Task XAsync()\n    {\n        await passwordResetPage.EmailInput.FillAsync(\"a@b.c\");\n        await ForgotPasswordForm.Email.FillAsync(\"a@b.c\");\n    }\n}" },
         { "test-data-source", TestPath, "public class LoginTests\n{\n    private static readonly LoginTestData Data = TestData.Load<LoginTestData>(\"Login\");\n}" },
         { "test-class-naming", TestPath, "public class LoginTests\n{\n    [Test]\n    public Task LogsInAsync() => Task.CompletedTask;\n}" },

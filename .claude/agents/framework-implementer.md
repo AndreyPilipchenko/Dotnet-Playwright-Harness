@@ -32,6 +32,7 @@ Don't run the tests. Verification is someone else's job.
 
 ## Never
 
+- Put `cd` or `Set-Location` in front of a command: a compound command needs approval, and an unattended session refuses it. Run each command on its own.
 - Add a package that the notes don't record as approved by the user (csharp-standards).
 - Change a test, an expected value or a TC to fit the code. If a criterion needs that, stop and say so.
 - Add a skip, retry, sleep, literal timeout, `#pragma warning disable` or a `conventions-ok` you can't justify in one line.

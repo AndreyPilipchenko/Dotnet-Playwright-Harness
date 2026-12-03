@@ -21,9 +21,13 @@ If the commands are missing, stop and report `STATUS: NEEDS_CONTEXT`.
 
 ## How you work
 
-Run the commands exactly as given, in order, in the work folder. Put `Set-Location '<work folder>'; `
-in front of each command, in the same shell call, so the rerun hook sees where the run happens (a
-scratch copy outside the project isn't counted against the project's runs). Never change a command, never
+Run the commands exactly as given, in order, against the work folder. Never put `cd` or `Set-Location`
+in front of a command: a compound command needs approval, and an unattended session refuses it. When
+the work folder is not your shell's current folder, make each relative path in the command absolute
+under the work folder, and give a bare `dotnet build` the absolute path of the project the test
+command names. That is the only change you make. The rerun hook reads an absolute `--project` path (or
+VSTest's project path), so a run in a scratch copy outside the project isn't counted against the
+project's runs. Never otherwise change a command, never
 add a filter, and never run a command a second time. A command that chains two runs with `;` is
 one command: run it once and report each run in it. The pre-shell hook blocks a rerun of a failed
 `dotnet test`, even with a different `--results-directory` or `--logger`. If it blocks a command, report

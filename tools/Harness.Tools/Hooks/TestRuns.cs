@@ -48,7 +48,9 @@ internal static partial class TestRuns
                 continue;
             }
 
-            if (folder is not null && projectRoot is not null && !IsInside(folder, projectRoot))
+            // An absolute project or solution path says where the run happens, whatever the shell's folder.
+            var runFolder = TargetFolder(match.Value) ?? folder;
+            if (runFolder is not null && projectRoot is not null && !IsInside(runFolder, projectRoot))
             {
                 continue;
             }
@@ -100,6 +102,29 @@ internal static partial class TestRuns
         }
     }
 
+    /// <summary>
+    /// The folder of the run's target when it is an absolute path: <c>--project &lt;path&gt;</c> (MTP), or a
+    /// <c>.csproj</c>, <c>.sln</c> or <c>.slnx</c> right after <c>dotnet test</c> (VSTest). Null otherwise.
+    /// </summary>
+    private static string? TargetFolder(string run)
+    {
+        var target = Target().Match(run);
+        if (!target.Success)
+        {
+            return null;
+        }
+
+        var path = target.Groups["path"].Value.Trim('"', '\'');
+        try
+        {
+            return Path.IsPathFullyQualified(path) ? Path.GetDirectoryName(Path.GetFullPath(path)) : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+    }
+
     private static bool IsInside(string folder, string root)
     {
         var relative = Path.GetRelativePath(root, folder);
@@ -121,6 +146,9 @@ internal static partial class TestRuns
 
     [GeneratedRegex(@"\bdotnet\s+test\b.*$", RegexOptions.IgnoreCase)]
     private static partial Regex DotnetTest();
+
+    [GeneratedRegex("""\bdotnet\s+test\b(?:.*?\s--project(?:\s+|=)|\s+(?=["']?[^\s"'-][^\s"']*\.(?:csproj|slnx?)["']?(?:\s|$)))(?<path>"[^"]*"|'[^']*'|\S+)""", RegexOptions.IgnoreCase)]
+    private static partial Regex Target();
 
     [GeneratedRegex(@"\s+[\d*]?>>?\s*(?:&\d|\S+)")]
     private static partial Regex Redirection();

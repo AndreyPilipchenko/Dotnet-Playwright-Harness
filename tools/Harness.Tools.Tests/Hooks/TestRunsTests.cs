@@ -134,6 +134,35 @@ public class TestRunsTests
         Assert.Empty(TestRuns.Fingerprints($"cd ..; {Run}", ProjectDir, ProjectDir));
     }
 
+    [Theory]
+    [InlineData("dotnet test --project {0}")]
+    [InlineData("dotnet test --project \"{0}\" --filter A")]
+    [InlineData("dotnet test --project '{0}'")]
+    [InlineData("dotnet test \"{0}\" --filter A")]
+    [InlineData("dotnet test {0} --logger trx")]
+    public void AnAbsoluteProjectPathOutsideTheProject_MeansNoFingerprint(string shape)
+    {
+        var command = string.Format(System.Globalization.CultureInfo.InvariantCulture, shape, Path.Combine(ScratchDir, "tests", "A", "A.csproj"));
+
+        Assert.Empty(TestRuns.Fingerprints(command, ProjectDir, ProjectDir));
+        Assert.Empty(TestRuns.Fingerprints(command, null, ProjectDir));
+    }
+
+    [Fact]
+    public void AnAbsoluteProjectPathInsideTheProject_Counts_EvenFromOutside()
+    {
+        var command = $"dotnet test --project \"{Path.Combine(ProjectDir, "tests", "A", "A.csproj")}\"";
+
+        Assert.Single(TestRuns.Fingerprints(command, ScratchDir, ProjectDir));
+    }
+
+    [Fact]
+    public void ARelativeProjectPath_KeepsTheFolderRule()
+    {
+        Assert.Single(TestRuns.Fingerprints(Run, ProjectDir, ProjectDir));
+        Assert.Empty(TestRuns.Fingerprints(Run, ScratchDir, ProjectDir));
+    }
+
     [Fact]
     public void ACdBackIntoTheProject_BeforeTheRun_MeansTheRunCounts()
     {

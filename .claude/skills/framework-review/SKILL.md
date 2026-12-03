@@ -22,7 +22,7 @@ You coordinate. The general rules are in pom-architecture, under "Agents".
 |---|---|---|
 | 1 | Review the scope, and return the verdict block ([procedure](references/procedure.md)) | `framework-reviewer` |
 | 2 | List every relaxed check. Can run alongside step 1, since both only read | `loosened-reviewer` |
-| 3 | Check the findings you'd act on: every blocking one, and the others you plan to fix | `findings-verifier` |
+| 3 | Check the findings you'd act on: every blocking one, and the others you plan to fix. Never skip it because the diff is short or a mechanical check agrees: a verdict whose blocking findings weren't verified is not final | `findings-verifier` |
 | 4 | Decide, and record | you |
 
 **Brief for steps 1 and 2:** the work folder and the scope (a base ref, default `main`, or a list of files). For step 1 also give the TC and notes files, or the `impl` notes file, the author's gate results, and any facts about the app that can't be seen in code.
@@ -41,6 +41,7 @@ You coordinate. The general rules are in pom-architecture, under "Agents".
 - **The ship test,** before calling anything a follow-up: with this left undone, could a test pass while its expected result is false, or would the framework misbehave for the project's real inputs? If yes, it can't wait, whatever severity it was given.
 - **A real deferral is written down:** the reason, the owner and what brings it back, in the report or a BUG record. "Follow-up" on its own isn't a deferral.
 - After a fix, the review runs again, scoped to what changed since the last verdict.
+- **End your report with one line:** `Verified: <n> of <m> findings by findings-verifier; ledger: <k> rows added`. A step you skipped shows there as 0, with the reason.
 
 ## The class ledger
 
@@ -48,7 +49,7 @@ Each CONFIRMED finding has a `class` slug, such as `first-row-targeting`. Review
 this way instead of repeating themselves.
 
 1. Create `.harness/review/class-ledger.md` from [the template](assets/class-ledger-template.md) if it doesn't exist. It is committed, so keep it free of credentials and customer data.
-2. Add one row per CONFIRMED finding. You write it: the reviewer edits nothing.
+2. Add one row per CONFIRMED finding, on the first review too: one review is enough to start counting. You write it: the reviewer edits nothing.
 3. **When a class reaches three rows,** add a line under "Rule proposals": a concrete `check-conventions` rule with a passing and a failing example, or "cannot be mechanised because <reason>". A proposal is not permission. Building the rule is a normal reviewed change, and it needs the user's approval because it changes the harness.
 
 Never add to `.harness/conventions-baseline.json` to hide a new finding, and never change `conventions` in `.harness/project.json` or `.harness/project-profile.md` for that. Project conventions are the user's decision, made when the harness is adopted.
